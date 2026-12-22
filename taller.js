@@ -8,6 +8,7 @@
   let token = '';
   let messages = [];
   let signature = '';
+  let kid = 'Ella';       // el nombre llega de la base privada
 
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -164,7 +165,7 @@
       typedAt = 0;
       grow();
       fileLabel();
-      say(row.publish_at ? 'Programado. Luchi lo verá a esa hora.' : 'Enviado. Luchi ya puede verlo.');
+      say(row.publish_at ? `Programado. ${kid} lo verá a esa hora.` : `Enviado. ${kid} ya puede verlo.`);
       await load();
     } catch (err) {
       console.error(err);
@@ -302,7 +303,7 @@
   }
   async function load() {
     const [channel, list] = await Promise.all([
-      api('/rest/v1/channel?select=token,child_seen_at,photo'),
+      api('/rest/v1/channel?select=token,child_seen_at,photo,name'),
       api('/rest/v1/messages?select=*&order=publish_at.desc,id.desc&limit=500')
     ]);
     if (!channel.length) throw Object.assign(new Error('sin permiso'), { denied: true });
@@ -311,6 +312,11 @@
       : Date.now() - new Date(seen) < 120000 ? 'En la app ahora'
       : `Últ. vez: ${stamp(seen)}`;
     if (channel[0].token !== token) { token = channel[0].token; drawQr(); }
+    if (channel[0].name && channel[0].name !== kid) {
+      kid = channel[0].name;
+      document.querySelectorAll('.kid').forEach((n) => { n.textContent = kid; });
+      $('initial').textContent = kid[0];
+    }
     if (channel[0].photo) document.querySelectorAll('.santa-photo').forEach((i) => { i.src = channel[0].photo; });
     messages = list.reverse();
     const next = messages.map((m) => m.id + (new Date(m.publish_at) > new Date() ? 'p' : '')).join();

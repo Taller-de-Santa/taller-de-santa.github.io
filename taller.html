@@ -6,9 +6,9 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Taller</title>
-<link rel="stylesheet" href="base.css?v=6">
-<link rel="stylesheet" href="chat.css?v=6">
-<link rel="stylesheet" href="taller.css?v=6">
+<link rel="stylesheet" href="base.css?v=7">
+<link rel="stylesheet" href="chat.css?v=7">
+<link rel="stylesheet" href="taller.css?v=7">
 </head>
 <body>
 <main id="login" class="login" hidden>
@@ -32,11 +32,11 @@
     <button type="button" id="logout" class="quiet">Salir</button>
   </header>
 
-  <section class="talk" aria-label="Conversación con Luchi">
+  <section class="talk" aria-label="Conversación">
     <div class="chat">
       <div class="contact">
-        <span class="initial" aria-hidden="true">L</span>
-        <div><h2>Luchi</h2><p id="seen"></p></div>
+        <span class="initial" id="initial" aria-hidden="true"></span>
+        <div><h2 class="kid">Conversación</h2><p id="seen"></p></div>
       </div>
       <div id="log" class="log"></div>
     </div>
@@ -53,7 +53,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.500 22 12 3 3.500 3 10l12 2-12 2z"/></svg>
         </button>
       </div>
-      <label class="primary pick" id="pick"><input id="file" type="file" accept="video/*,.mp4,.mov,.m4v">Enviar un video a Luchi</label>
+      <label class="primary pick" id="pick"><input id="file" type="file" accept="video/*,.mp4,.mov,.m4v">Enviar un video a <span class="kid">ella</span></label>
       <div class="picked" id="picked" hidden>
         <video id="preview" muted playsinline controls preload="metadata"></video>
         <p id="fileName"></p>
@@ -61,7 +61,7 @@
           <input id="title" type="text" maxlength="200" autocomplete="off" placeholder="Un saludo desde mi taller">
         </label>
         <div class="row">
-          <button class="primary" id="sendVideo">Enviar a Luchi</button>
+          <button class="primary" id="sendVideo">Enviar a <span class="kid">ella</span></button>
           <button type="button" id="clearFile" class="quiet">Quitar</button>
         </div>
       </div>
@@ -81,10 +81,10 @@
   </section>
 
   <section class="qr" aria-label="Código QR">
-    <h2>Código QR de Luchi</h2>
+    <h2>Código QR de <span class="kid">ella</span></h2>
     <div class="ticket">
       <img class="santa-photo" src="assets/santa.svg" alt="" width="84" height="84">
-      <p>Luchi, escanea y habla conmigo</p>
+      <p><span class="kid">Hola</span>, escanea y habla conmigo</p>
       <canvas id="qr" width="720" height="720" role="img" aria-label="Código QR para entrar a la app"></canvas>
       <p class="sign">Santa</p>
     </div>
@@ -100,6 +100,6 @@
 
 <script src="config.js"></script>
 <script src="assets/qrcode.js"></script>
-<script src="taller.js?v=6"></script>
+<script src="taller.js?v=7"></script>
 </body>
 </html>

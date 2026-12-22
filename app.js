@@ -30,6 +30,8 @@
   // Se recibe al escribir la palabra clave; el celular la recuerda.
   let access = store.get('access', '');
 
+  let kid = store.get('name', '');   // el nombre llega de la base privada
+  const setName = (n) => { if (n) { kid = n; store.set('name', n); countdown(); } };
   let version = '';
   let messages = [];
   let view = 'videos';
@@ -50,7 +52,7 @@
   }
   function askWord() {
     if (!$('closed').hidden && !$('gate').hidden) return;
-    showClosed('¡Hola, Luchi!', 'Debes ingresar la palabra clave que te dieron tus padres.');
+    showClosed(`¡Hola${kid && `, ${kid}`}!`, 'Debes ingresar la palabra clave que te dieron tus padres.');
     $('gate').hidden = false;
     letter(store.get('welcome', ''));
   }
@@ -87,7 +89,7 @@
     const at = (y) => new Date(y, 11, 25);
     const next = today > at(now.getFullYear()) ? at(now.getFullYear() + 1) : at(now.getFullYear());
     const n = Math.round((next - today) / 864e5);
-    $('countdown').textContent = n === 0 ? '¡Feliz Navidad, Luchi!'
+    $('countdown').textContent = n === 0 ? `¡Feliz Navidad${kid && `, ${kid}`}!`
       : n === 1 ? '¡Esta noche llega Santa!'
       : `Faltan ${n} noches para Navidad`;
   }
@@ -268,6 +270,7 @@
       const d = await rpc('child_door', { p_token: token });
       if (d) {
         photo(d.photo);
+        setName(d.name);
         store.set('welcome', d.welcome || '');
         letter(d.welcome);
       }
@@ -327,6 +330,7 @@
       $('app').hidden = false;
       if (d.messages) {
         photo(d.photo);
+        setName(d.name);
         const known = new Set(messages.map((m) => m.id));
         const fresh = d.messages.some((m) => m.sender === 'santa' && !known.has(m.id));
         messages = d.messages;
