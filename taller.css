@@ -15,6 +15,10 @@ button { min-height: 46px; padding: 0 18px; border-radius: 12px; font-weight: 70
 .desk { max-width: 1080px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top)) 20px 40px; display: grid; gap: 22px 40px; }
 .desk header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .desk header p { margin: 2px 0 0; color: var(--mist); }
+@media (max-width: 859px) {
+  .desk header { order: -2; }
+  .alerts.todo { order: -1; }
+}
 @media (min-width: 860px) {
   .desk { grid-template-columns: minmax(0, 1fr) 320px; }
   .desk header { grid-column: 1 / -1; }

@@ -338,6 +338,8 @@
     $('alertText').textContent = text;
     $('alertOn').hidden = state !== 'off';
     $('alertTest').hidden = $('alertOff').hidden = state !== 'on';
+    // Mientras falte activarlos, en el teléfono quedan arriba del chat.
+    document.querySelector('.alerts').classList.toggle('todo', state === 'off');
   }
   const saveSub = (sub) => rpc('push_subscribe', {
     p_endpoint: sub.endpoint, p_p256dh: b64(sub.getKey('p256dh')), p_auth: b64(sub.getKey('auth'))
@@ -360,35 +362,43 @@
     }
     alerts('off', 'Recibe un aviso discreto en este dispositivo, sin nombres ni el texto del mensaje.');
   }
-  $('alertOn').onclick = async () => {
-    $('alertOn').disabled = true;
-    try {
-      if (await Notification.requestPermission() !== 'granted') return await setupAlerts();
-      const reg = await worker();
-      for (let i = 0; i < 50 && !reg.active; i++) await new Promise((r) => setTimeout(r, 100));
-      const raw = atob(pushKey.replace(/-/g, '+').replace(/_/g, '/'));
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0))
-      });
-      await saveSub(sub);
-      alerts('on', 'Activados en este dispositivo. Toca "Probar aviso" para comprobarlo.');
-    } catch (e) {
-      console.error(e);
-      alerts('off', 'No se pudieron activar. Revisa tu conexión e intenta otra vez.');
-    } finally {
-      $('alertOn').disabled = false;
-    }
-  };
-  $('alertTest').onclick = async () => {
+  async function testAlert() {
     try {
       await rpc('push_test');
-      $('alertText').textContent = 'Enviado. Bloquea la pantalla: debe llegar en unos segundos.';
+      $('alertText').textContent = 'Activados. Te enviamos un aviso de prueba: bloquea la pantalla, debe llegar en unos segundos.';
     } catch (e) {
       console.error(e);
       $('alertText').textContent = 'No se pudo enviar la prueba. Intenta otra vez.';
     }
+  }
+  $('alertOn').onclick = async () => {
+    $('alertOn').disabled = true;
+    $('alertText').textContent = 'Activando… Si el teléfono pregunta, toca "Permitir".';
+    try {
+      const answer = await Notification.requestPermission();
+      if (answer === 'denied') return await setupAlerts();
+      if (answer !== 'granted') return alerts('off', 'Falta el permiso. Toca el botón otra vez y elige "Permitir".');
+      const reg = await worker();
+      for (let i = 0; i < 50 && !reg.active; i++) await new Promise((r) => setTimeout(r, 100));
+      const raw = atob(pushKey.replace(/-/g, '+').replace(/_/g, '/'));
+      const sub = await Promise.race([
+        reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0))
+        }),
+        new Promise((_, no) => setTimeout(() => no(new Error('El teléfono no respondió')), 20000))
+      ]);
+      await saveSub(sub);
+      alerts('on', 'Activados en este dispositivo.');
+      await testAlert();
+    } catch (e) {
+      console.error(e);
+      alerts('off', `No se pudieron activar. Intenta otra vez. Detalle: ${e.name || 'Error'}: ${e.message || e}`);
+    } finally {
+      $('alertOn').disabled = false;
+    }
   };
+  $('alertTest').onclick = testAlert;
   $('alertOff').onclick = async () => {
     try {
       const sub = await (await worker()).pushManager.getSubscription();
