@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14283f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Santa y Luchi">
+<title>Santa y Luchi</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/santa.svg">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="base.css?v=2">
+<link rel="stylesheet" href="chat.css?v=2">
+<link rel="stylesheet" href="app.css?v=2">
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<main id="closed" class="closed" hidden>
+  <img src="assets/santa.svg" alt="" width="132" height="132">
+  <h1 id="closedTitle"></h1>
+  <p id="closedText"></p>
+</main>
+
+<div id="app" class="app" hidden>
+  <header id="home">
+    <img class="santa-photo" src="assets/santa.svg" alt="" width="56" height="56">
+    <div>
+      <h1>Santa y Luchi</h1>
+      <p id="countdown"></p>
+    </div>
+  </header>
+
+  <main id="videos" class="view" tabindex="-1">
+    <div id="gallery" class="gallery"></div>
+    <div id="noVideos" class="empty" hidden>
+      <h2>El trineo viene en camino</h2>
+      <p>Aquí aparecerán los videos que Santa te mande.</p>
+    </div>
+  </main>
+
+  <main id="chat" class="view chat" tabindex="-1" hidden>
+    <div class="contact">
+      <img class="santa-photo" src="assets/santa.svg" alt="" width="46" height="46">
+      <div>
+        <h2>Santa</h2>
+        <p id="presence">En el Polo Norte</p>
+      </div>
+    </div>
+    <div id="log" class="log" aria-live="polite"></div>
+    <div class="composer">
+      <p id="sendError" class="send-error" role="alert" hidden></p>
+      <div id="stickers" class="stickers" hidden></div>
+      <form id="form" class="bar">
+        <div class="box">
+          <button type="button" id="smile" class="icon" aria-label="Dibujitos" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><path d="M8 14c1.500 3 6.500 3 8 0M9 9v.5M15 9v.5"/></svg>
+          </button>
+          <label class="sr" for="text">Tu mensaje para Santa</label>
+          <textarea id="text" rows="1" maxlength="1000" placeholder="Mensaje" enterkeyhint="send"></textarea>
+        </div>
+        <button type="submit" class="go" aria-label="Enviar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.500 22 12 3 3.500 3 10l12 2-12 2z"/></svg>
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <nav>
+    <button type="button" data-view="videos" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18v11H3zM2 6h20v4H2zM12 6v15M12 6C9 6 7 5 7 3.500S10 2 12 6zM12 6c3 0 5-1 5-2.500S14 2 12 6z"/></svg>
+      Videos <span class="badge" id="videosBadge" hidden></span>
+    </button>
+    <button type="button" data-view="chat">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg>
+      Chat <span class="badge" id="chatBadge" hidden></span>
+    </button>
+  </nav>
+</div>
+
+<div id="player" class="player" role="dialog" aria-modal="true" aria-label="Video de Santa" hidden>
+  <button type="button" id="closePlayer">Cerrar</button>
+  <video id="video" controls playsinline></video>
+  <p id="playerText"></p>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js?v=2"></script>
+</body>
+</html>

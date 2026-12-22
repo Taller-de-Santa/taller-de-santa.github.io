@@ -1,0 +1,423 @@
+'use strict';
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cfg = window.SYL_CONFIG || {};
+  const STICKERS = ['🎅', '❤️', '🦌', '🎁', '🍪', '😂', '🌟', '🎄', '⛄', '😍', '🤗', '👋', '🙏', '🥳'];
+  const POLL_MS = 5000;
+  const CHAT_POLL_MS = 2000;
+  const LOCALE = navigator.language?.startsWith('es') ? navigator.language : 'es';
+
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  const store = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem('syl.' + k)) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('syl.' + k, JSON.stringify(v)); } catch { /* modo privado */ } }
+  };
+
+  // El código llega en el QR como #código. Se deja en la dirección para que
+  // funcione también al agregar la app a la pantalla de inicio del iPhone.
+  let token = location.hash.slice(1);
+  if (token) store.set('token', token); else token = store.get('token', '');
+
+  let version = '';
+  let messages = [];
+  let view = 'videos';
+  let firstLoad = true;
+  let pending = [];      // mensajes que van en camino
+  let state = { read: 0, online: false, typing: false };
+  const drawn = new Set();
+  let chatSeen = store.get('chatSeen', 0);
+  const opened = new Set(store.get('opened', []));
+
+  function showClosed(title, text) {
+    $('app').hidden = true;
+    $('closed').hidden = false;
+    $('closedTitle').textContent = title;
+    $('closedText').textContent = text;
+  }
+
+  async function rpc(name, args) {
+    const r = await fetch(`${cfg.url}/rest/v1/rpc/${name}`, {
+      method: 'POST',
+      headers: { apikey: cfg.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args)
+    });
+    if (!r.ok) throw new Error(`${name}: ${r.status}`);
+    return r.json();
+  }
+
+  /* ---------- Fechas ---------- */
+  const dayKey = (d) => new Date(d).toDateString();
+  function dayLabel(d) {
+    const date = new Date(d);
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (dayKey(date) === dayKey(new Date())) return 'Hoy';
+    if (dayKey(date) === dayKey(yesterday)) return 'Ayer';
+    return date.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
+  }
+  function countdown() {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const at = (y) => new Date(y, 11, 25);
+    const next = today > at(now.getFullYear()) ? at(now.getFullYear() + 1) : at(now.getFullYear());
+    const n = Math.round((next - today) / 864e5);
+    $('countdown').textContent = n === 0 ? '¡Feliz Navidad, Luchi!'
+      : n === 1 ? '¡Esta noche llega Santa!'
+      : `Faltan ${n} noches para Navidad`;
+  }
+
+  /* ---------- Videos ---------- */
+  const isClip = (m) => m.kind !== 'text';
+  const safeLink = (u) => /^https:\/\//.test(u);
+
+  function bow() {
+    const t = document.createElement('template');
+    t.innerHTML = '<svg class="bow" viewBox="0 0 100 100" aria-hidden="true"><g fill="#f5bf4f" stroke="#c98d1d" stroke-width="3" stroke-linejoin="round"><path d="M46 56 28 88l12-3 5 9 9-36zM54 56l18 32-12-3-5 9-9-36z"/><path d="M50 50C36 22 8 20 8 42s26 26 42 8zM50 50c14-28 42-30 42-8S66 68 50 50z"/><circle cx="50" cy="50" r="10"/></g></svg>';
+    return t.content.firstChild;
+  }
+  function frame(m) {
+    const f = el('span', 'frame');
+    if (!opened.has(m.id)) { f.classList.add('gift'); f.append(bow()); }
+    else if (m.poster?.startsWith(cfg.url)) f.style.backgroundImage = `url(${JSON.stringify(m.poster)})`;
+    f.append(el('span', 'play'));
+    return f;
+  }
+  function clipName(m) {
+    return opened.has(m.id) ? (m.body || 'Un video de Santa') : '¡Un regalo nuevo! Tócalo';
+  }
+
+  let playing = 0;
+  async function openClip(m) {
+    opened.add(m.id);
+    store.set('opened', [...opened]);
+    if (m.kind === 'link') {
+      if (safeLink(m.urls[0] || '')) window.open(m.urls[0], '_blank', 'noopener');
+      render();
+      return;
+    }
+    const run = ++playing;
+    const v = $('video');
+    $('player').hidden = false;
+    $('closePlayer').focus();
+    try {
+      if (m.urls.length === 1) {
+        v.src = m.urls[0];
+      } else {
+        // Los videos grandes se guardan en partes y se unen aquí.
+        const parts = [];
+        for (let i = 0; i < m.urls.length; i++) {
+          $('playerText').textContent = `El trineo está trayendo tu video… ${Math.round(i / m.urls.length * 100)} %`;
+          const r = await fetch(m.urls[i]);
+          if (!r.ok) throw new Error('parte ' + r.status);
+          parts.push(await r.blob());
+          if (run !== playing) return;
+        }
+        v.src = URL.createObjectURL(new Blob(parts, { type: m.mime || 'video/mp4' }));
+      }
+      $('playerText').textContent = m.body;
+      v.play().catch(() => { /* el botón de reproducir queda visible */ });
+    } catch {
+      if (run === playing) $('playerText').textContent = 'El video se quedó atorado en la nieve. Ciérralo y tócalo otra vez.';
+    }
+    render();
+  }
+  function closePlayer() {
+    playing++;
+    const v = $('video');
+    v.pause();
+    if (v.src.startsWith('blob:')) URL.revokeObjectURL(v.src);
+    v.removeAttribute('src');
+    v.load();
+    $('playerText').textContent = '';
+    $('player').hidden = true;
+  }
+  $('video').addEventListener('error', () => {
+    if ($('video').getAttribute('src')) $('playerText').textContent = 'El video se quedó atorado en la nieve. Ciérralo y tócalo otra vez.';
+  });
+
+  /* ---------- Pintar ---------- */
+  function render() {
+    const clips = messages.filter(isClip).reverse();
+    $('gallery').replaceChildren(...clips.map((m) => {
+      const b = el('button', 'card');
+      b.type = 'button';
+      b.append(frame(m), el('span', 'title', clipName(m)), el('span', 'when', dayLabel(m.at)));
+      b.onclick = () => openClip(m);
+      return b;
+    }));
+    $('noVideos').hidden = clips.length > 0;
+
+    renderChat();
+    badges();
+  }
+
+  const TICKS = '<svg class="ticks" viewBox="0 0 20 12" role="img"><path d="M1 6.500 5 10.500 13 1.500M8.500 10 9 10.500 18 1.500"/></svg>';
+  function bubble(m) {
+    const b = el('div', `msg ${m.sender === 'luchi' ? 'out' : 'in'}`);
+    if (!firstLoad && !drawn.has(m.key ?? m.id)) b.classList.add('new');
+    drawn.add(m.key ?? m.id).add(m.id);
+    if (isClip(m)) {
+      b.classList.add('has-clip');
+      const c = el('button', 'clip');
+      c.type = 'button';
+      c.setAttribute('aria-label', clipName(m));
+      c.append(frame(m));
+      c.onclick = () => openClip(m);
+      b.append(c);
+    }
+    const text = isClip(m) ? clipName(m) : m.body;
+    const emoji = /^(?:[\p{Extended_Pictographic}\u200d\ufe0f]|\s){1,12}$/u.test(text);
+    if (emoji) b.classList.add('big');
+    b.append(el('span', 'text', text));
+    const meta = el('span', 'meta', new Date(m.at).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' }));
+    if (m.sender === 'luchi') {
+      if (m.id) { meta.insertAdjacentHTML('beforeend', TICKS); b.dataset.id = m.id; }
+      else meta.append(el('span', 'clock', '🕓'));
+    }
+    b.append(meta);
+    return b;
+  }
+  function renderChat() {
+    const log = $('log');
+    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
+    const have = new Set(messages.map((m) => m.id));
+    pending = pending.filter((m) => !m.id || !have.has(m.id));
+    let day = '';
+    let from = '';
+    const nodes = [];
+    for (const m of [...messages, ...pending]) {
+      if (dayKey(m.at) !== day) { day = dayKey(m.at); from = ''; nodes.push(el('div', 'day', dayLabel(m.at))); }
+      const b = bubble(m);
+      if (m.sender !== from) b.classList.add('first');
+      from = m.sender;
+      nodes.push(b);
+    }
+    if (!nodes.length) nodes.push(el('div', 'day', 'Escríbele a Santa. Él lee todos tus mensajes.'));
+    if (state.typing) {
+      const t = el('div', 'msg in first dots');
+      t.setAttribute('aria-label', 'Santa está escribiendo');
+      t.append(el('i'), el('i'), el('i'));
+      nodes.push(t);
+    }
+    log.replaceChildren(...nodes);
+    ticks();
+    if (atEnd || firstLoad) log.scrollTop = log.scrollHeight;
+  }
+  function ticks() {
+    document.querySelectorAll('#log [data-id]').forEach((b) => {
+      const read = Number(b.dataset.id) <= state.read;
+      b.classList.toggle('read', read);
+      b.querySelector('.ticks').setAttribute('aria-label', read ? 'Santa lo leyó' : 'Enviado');
+    });
+  }
+  function presence(d) {
+    const typingChanged = d.typing !== state.typing;
+    state = { read: d.read, online: d.online, typing: d.typing };
+    $('presence').textContent = d.typing ? 'escribiendo…' : d.online ? 'en línea' : 'En el Polo Norte';
+    if (typingChanged) renderChat(); else ticks();
+  }
+
+  /* ---------- Foto de Santa: llega de la base privada, no está en el código ---------- */
+  function photo(src) {
+    if (!/^data:image\/(webp|jpeg|png);base64,/.test(src || '')) return;
+    document.querySelectorAll('.santa-photo').forEach((i) => { i.src = src; });
+    store.set('photo', src);
+  }
+
+  function badges() {
+    if (view === 'chat' && !document.hidden && messages.length) {
+      chatSeen = Math.max(chatSeen, ...messages.map((m) => Date.parse(m.at)));
+      store.set('chatSeen', chatSeen);
+    }
+    const put = (id, n) => { $(id).hidden = !n; $(id).textContent = n; };
+    put('videosBadge', messages.filter((m) => isClip(m) && !opened.has(m.id)).length);
+    put('chatBadge', messages.filter((m) => m.sender === 'santa' && !isClip(m) && Date.parse(m.at) > chatSeen).length);
+  }
+
+  /* ---------- Cascabeles cuando llega algo nuevo ---------- */
+  let audio;
+  addEventListener('pointerdown', () => {
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (A) { audio ??= new A(); audio.resume(); }
+  });
+  function bells() {
+    if (!audio || audio.state !== 'running') return;
+    [0, .16, .32, .55].forEach((t, i) => [2093, 3136, 4699].forEach((f) => {
+      const o = audio.createOscillator();
+      const g = audio.createGain();
+      const at = audio.currentTime + t;
+      o.frequency.value = f * (i % 2 ? 1.12 : 1);
+      g.gain.setValueAtTime(.05, at);
+      g.gain.exponentialRampToValueAtTime(.0001, at + .35);
+      o.connect(g).connect(audio.destination);
+      o.start(at);
+      o.stop(at + .36);
+    }));
+  }
+
+  /* ---------- Conexión ---------- */
+  let busy = false;
+  let sending = 0;
+  async function poll() {
+    if (busy || sending) return;
+    busy = true;
+    try {
+      const d = await rpc('child_feed', { p_token: token, p_version: version });
+      if (d.error) {
+        version = '';
+        showClosed('Este código ya no abre la puerta', 'Pide a un adulto el código nuevo del Polo Norte.');
+        return;
+      }
+      $('closed').hidden = true;
+      $('app').hidden = false;
+      if (d.messages) {
+        photo(d.photo);
+        const known = new Set(messages.map((m) => m.id));
+        const fresh = d.messages.some((m) => m.sender === 'santa' && !known.has(m.id));
+        messages = d.messages;
+        version = d.version;
+        render();
+        if (fresh && !firstLoad) bells();
+        firstLoad = false;
+      }
+      presence(d);
+    } catch {
+      if (firstLoad) showClosed('Hay mucha nieve en el camino', 'Revisa que tengas internet. Lo intento otra vez enseguida.');
+    } finally {
+      busy = false;
+    }
+  }
+
+  // El mensaje aparece al instante; si no se pudo enviar, vuelve a la caja de texto.
+  let count = 0;
+  async function send(text) {
+    text = text.trim();
+    if (!text) return;
+    const m = { key: `p${++count}`, sender: 'luchi', kind: 'text', body: text, at: new Date().toISOString() };
+    pending.push(m);
+    $('sendError').hidden = true;
+    renderChat();
+    $('log').scrollTop = $('log').scrollHeight;
+    sending++;
+    try {
+      const d = await rpc('child_send', { p_token: token, p_body: text });
+      if (d.error) throw new Error(d.error);
+      m.id = d.id;
+      drawn.add(d.id);
+      renderChat();
+    } catch (e) {
+      pending = pending.filter((x) => x !== m);
+      renderChat();
+      if (!box.value) { box.value = text; box.oninput(); }
+      $('sendError').textContent = e.message === 'rate'
+        ? 'Santa está leyendo todo lo que le mandaste. Espera un minuto.'
+        : 'No se pudo enviar. Revisa el internet y vuelve a intentarlo.';
+      $('sendError').hidden = false;
+    } finally {
+      sending--;
+    }
+    poll();
+  }
+
+  function show(name) {
+    view = name;
+    for (const v of ['videos', 'chat']) $(v).hidden = v !== name;
+    document.querySelectorAll('nav button').forEach((b) =>
+      b.dataset.view === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    $('app').classList.toggle('in-chat', name === 'chat');
+    if (name === 'chat') $('log').scrollTop = $('log').scrollHeight;
+    badges();
+  }
+
+  /* ---------- Nieve ---------- */
+  function snow() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const c = $('snow');
+    const x = c.getContext('2d');
+    const fit = () => { c.width = innerWidth; c.height = innerHeight; };
+    fit();
+    addEventListener('resize', fit);
+    const flakes = Array.from({ length: 45 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.5, s: Math.random() * 6 }));
+    let prev = 0;
+    const step = (t) => {
+      requestAnimationFrame(step);
+      if (t - prev < 33 || document.hidden || !$('player').hidden) return;
+      prev = t;
+      x.clearRect(0, 0, c.width, c.height);
+      x.fillStyle = 'rgba(244,248,251,.55)';
+      for (const f of flakes) {
+        f.y += f.r / 2600;
+        if (f.y > 1.02) { f.y = -.02; f.x = Math.random(); }
+        x.beginPath();
+        x.arc(f.x * c.width + Math.sin(t / 1800 + f.s) * 14, f.y * c.height, f.r, 0, 7);
+        x.fill();
+      }
+    };
+    requestAnimationFrame(step);
+  }
+
+  /* ---------- Inicio ---------- */
+  document.querySelectorAll('nav button').forEach((b) => { b.onclick = () => show(b.dataset.view); });
+  $('closePlayer').onclick = closePlayer;
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('player').hidden) closePlayer(); });
+  $('stickers').append(...STICKERS.map((s) => {
+    const b = el('button', '', s);
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Enviar ' + s);
+    b.onclick = () => send(s);
+    return b;
+  }));
+  $('smile').onclick = () => {
+    $('stickers').hidden = !$('stickers').hidden;
+    $('smile').setAttribute('aria-expanded', String(!$('stickers').hidden));
+    $('log').scrollTop = $('log').scrollHeight;
+  };
+  const box = $('text');
+  box.oninput = () => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 'px'; };
+  box.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('form').requestSubmit(); }
+  };
+  $('form').onsubmit = (e) => {
+    e.preventDefault();
+    const text = box.value;
+    box.value = '';
+    box.oninput();
+    send(text);
+  };
+  // Que el botón de enviar no cierre el teclado.
+  document.querySelector('.go').onpointerdown = (e) => e.preventDefault();
+
+  // En el iPhone el teclado tapa la página: se ajusta la altura a lo que se ve.
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const fitScreen = () => {
+    const vv = window.visualViewport;
+    if (!vv || vv.scale > 1.01) return;
+    document.documentElement.style.setProperty('--screen', vv.height + 'px');
+    scrollTo(0, 0);
+    $('log').scrollTop = $('log').scrollHeight;
+  };
+  if (touch) window.visualViewport?.addEventListener('resize', fitScreen);
+  box.onfocus = () => { if (touch) $('app').classList.add('typing'); };
+  box.onblur = () => $('app').classList.remove('typing');
+  addEventListener('hashchange', () => location.reload());
+
+  photo(store.get('photo', ''));
+  countdown();
+  setInterval(countdown, 60000);
+  snow();
+  if (!cfg.url || !cfg.key) return showClosed('El taller se está preparando', 'Muy pronto Santa abrirá esta puerta.');
+  if (!token) return showClosed('Necesitas el código mágico', 'Escanea el código que Santa mandó para ti.');
+  poll();
+  let lastPoll = 0;
+  setInterval(() => {
+    if (document.hidden || Date.now() - lastPoll < (view === 'chat' ? CHAT_POLL_MS : POLL_MS) - 50) return;
+    lastPoll = Date.now();
+    poll();
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+})();

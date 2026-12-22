@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Taller</title>
+<link rel="stylesheet" href="base.css?v=2">
+<link rel="stylesheet" href="chat.css?v=2">
+<link rel="stylesheet" href="taller.css?v=2">
+</head>
+<body>
+<main id="login" class="login" hidden>
+  <h1>Taller de Santa</h1>
+  <form id="loginForm">
+    <label>Correo <input id="email" type="email" autocomplete="username" required></label>
+    <label>Contraseña <input id="password" type="password" autocomplete="current-password" required></label>
+    <button class="primary">Entrar</button>
+    <p id="loginError" class="error" role="alert" hidden></p>
+  </form>
+</main>
+
+<main id="notReady" class="login" hidden>
+  <h1>Falta conectar la base de datos</h1>
+  <p>Completa <code>url</code> y <code>key</code> en <code>config.js</code>.</p>
+</main>
+
+<div id="desk" class="desk" hidden>
+  <header>
+    <h1>Taller de Santa</h1>
+    <button type="button" id="logout" class="quiet">Salir</button>
+  </header>
+
+  <section class="talk" aria-label="Conversación con Luchi">
+    <div class="chat">
+      <div class="contact">
+        <span class="initial" aria-hidden="true">L</span>
+        <div><h2>Luchi</h2><p id="seen"></p></div>
+      </div>
+      <div id="log" class="log"></div>
+    </div>
+    <form id="compose">
+      <div class="picked" id="picked" hidden><span id="fileName"></span><button type="button" id="clearFile" class="quiet">Quitar</button></div>
+      <div class="bar">
+        <div class="box">
+          <label class="sr" for="body">Mensaje de Santa</label>
+          <textarea id="body" rows="1" maxlength="2000" placeholder="Escribe como Santa"></textarea>
+          <label class="icon file" title="Agregar video"><input id="file" type="file" accept="video/*" aria-label="Agregar video">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.500 11.500 12 20a5.500 5.500 0 0 1-8-8l9-8.500a3.700 3.700 0 0 1 5.200 5.200L9.500 17a1.800 1.800 0 0 1-2.600-2.600l7.600-7.400"/></svg>
+          </label>
+        </div>
+        <button class="go" id="sendBtn" aria-label="Enviar como Santa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.500 22 12 3 3.500 3 10l12 2-12 2z"/></svg>
+        </button>
+      </div>
+      <progress id="progress" max="100" value="0" hidden></progress>
+      <p id="status" role="status" hidden></p>
+      <details>
+        <summary>Más opciones</summary>
+        <label class="field">Enlace de un video, si no puedes descargarlo
+          <input id="link" type="url" inputmode="url" placeholder="https://">
+        </label>
+        <label class="field">Entregar más tarde
+          <input id="when" type="datetime-local">
+        </label>
+      </details>
+    </form>
+  </section>
+
+  <section class="qr" aria-label="Código QR">
+    <h2>Código QR de Luchi</h2>
+    <div class="ticket">
+      <img class="santa-photo" src="assets/santa.svg" alt="" width="84" height="84">
+      <p>Luchi, escanea y habla conmigo</p>
+      <canvas id="qr" width="720" height="720" role="img" aria-label="Código QR para entrar a la app"></canvas>
+      <p class="sign">Santa</p>
+    </div>
+    <div class="row noprint">
+      <button type="button" id="print" class="secondary">Imprimir</button>
+      <button type="button" id="saveQr" class="secondary">Guardar imagen</button>
+      <button type="button" id="copy" class="secondary">Copiar enlace</button>
+    </div>
+    <p class="hint noprint">Quien tenga este código puede ver los videos y escribir. Si se pierde, crea uno nuevo y el anterior deja de funcionar.</p>
+    <button type="button" id="rotate" class="quiet noprint">Crear un código nuevo</button>
+  </section>
+</div>
+
+<script src="config.js"></script>
+<script src="assets/qrcode.js"></script>
+<script src="taller.js?v=2"></script>
+</body>
+</html>
