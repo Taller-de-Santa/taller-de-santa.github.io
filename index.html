@@ -13,9 +13,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/santa.svg">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
-<link rel="stylesheet" href="base.css?v=2">
-<link rel="stylesheet" href="chat.css?v=2">
-<link rel="stylesheet" href="app.css?v=2">
+<link rel="stylesheet" href="base.css?v=3">
+<link rel="stylesheet" href="chat.css?v=3">
+<link rel="stylesheet" href="app.css?v=3">
 </head>
 <body>
 <canvas id="snow" aria-hidden="true"></canvas>
@@ -24,6 +24,12 @@
   <img src="assets/santa.svg" alt="" width="132" height="132">
   <h1 id="closedTitle"></h1>
   <p id="closedText"></p>
+  <form id="gate" hidden>
+    <label class="sr" for="word">Palabra clave</label>
+    <input id="word" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="60" placeholder="Palabra clave" required>
+    <button id="enter">Entrar</button>
+    <p id="gateError" role="alert"></p>
+  </form>
 </main>
 
 <div id="app" class="app" hidden>
@@ -89,6 +95,6 @@
 </div>
 
 <script src="config.js"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

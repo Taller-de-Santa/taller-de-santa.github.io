@@ -21,7 +21,14 @@
   // El código llega en el QR como #código. Se deja en la dirección para que
   // funcione también al agregar la app a la pantalla de inicio del iPhone.
   let token = location.hash.slice(1);
-  if (token) store.set('token', token); else token = store.get('token', '');
+  if (token) {
+    if (token !== store.get('token', '')) store.set('access', '');
+    store.set('token', token);
+  } else {
+    token = store.get('token', '');
+  }
+  // Se recibe al escribir la palabra clave; el celular la recuerda.
+  let access = store.get('access', '');
 
   let version = '';
   let messages = [];
@@ -38,6 +45,12 @@
     $('closed').hidden = false;
     $('closedTitle').textContent = title;
     $('closedText').textContent = text;
+    $('gate').hidden = true;
+  }
+  function askWord() {
+    if (!$('gate').hidden) return;
+    showClosed('¡Hola, Luchi!', 'Debes ingresar la palabra clave que te dieron tus padres.');
+    $('gate').hidden = false;
   }
 
   async function rpc(name, args) {
@@ -264,13 +277,15 @@
   let busy = false;
   let sending = 0;
   async function poll() {
-    if (busy || sending) return;
+    if (busy || sending || !access) return;
     busy = true;
     try {
-      const d = await rpc('child_feed', { p_token: token, p_version: version });
+      const d = await rpc('child_feed', { p_token: access, p_version: version });
       if (d.error) {
         version = '';
-        showClosed('Este código ya no abre la puerta', 'Pide a un adulto el código nuevo del Polo Norte.');
+        access = '';
+        store.set('access', '');
+        askWord();
         return;
       }
       $('closed').hidden = true;
@@ -305,7 +320,7 @@
     $('log').scrollTop = $('log').scrollHeight;
     sending++;
     try {
-      const d = await rpc('child_send', { p_token: token, p_body: text });
+      const d = await rpc('child_send', { p_token: access, p_body: text });
       if (d.error) throw new Error(d.error);
       m.id = d.id;
       drawn.add(d.id);
@@ -412,7 +427,33 @@
   snow();
   if (!cfg.url || !cfg.key) return showClosed('El taller se está preparando', 'Muy pronto Santa abrirá esta puerta.');
   if (!token) return showClosed('Necesitas el código mágico', 'Escanea el código que Santa mandó para ti.');
-  poll();
+  $('gate').onsubmit = async (e) => {
+    e.preventDefault();
+    if ($('enter').disabled) return;
+    $('enter').disabled = true;
+    $('gateError').textContent = '';
+    try {
+      const d = await rpc('child_enter', { p_token: token, p_word: $('word').value });
+      if (d.access) {
+        access = d.access;
+        store.set('access', access);
+        $('word').value = '';
+        $('word').blur();
+        await poll();
+      } else if (d.error === 'token') {
+        showClosed('Este código ya no abre la puerta', 'Pide a un adulto el código nuevo del Polo Norte.');
+      } else {
+        $('gateError').textContent = d.error === 'wait'
+          ? 'Fueron muchos intentos. Espera cinco minutos y prueba otra vez.'
+          : 'Esa no es la palabra clave. Pregúntales a tus padres y prueba otra vez.';
+      }
+    } catch {
+      $('gateError').textContent = 'No hay conexión. Revisa el internet y prueba otra vez.';
+    } finally {
+      $('enter').disabled = false;
+    }
+  };
+  if (access) poll(); else askWord();
   let lastPoll = 0;
   setInterval(() => {
     if (document.hidden || Date.now() - lastPoll < (view === 'chat' ? CHAT_POLL_MS : POLL_MS) - 50) return;
