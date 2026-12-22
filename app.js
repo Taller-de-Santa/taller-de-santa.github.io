@@ -46,11 +46,19 @@
     $('closedTitle').textContent = title;
     $('closedText').textContent = text;
     $('gate').hidden = true;
+    $('closed').classList.remove('letter', 'waiting');
   }
   function askWord() {
-    if (!$('gate').hidden) return;
+    if (!$('closed').hidden && !$('gate').hidden) return;
     showClosed('¡Hola, Luchi!', 'Debes ingresar la palabra clave que te dieron tus padres.');
     $('gate').hidden = false;
+    letter(store.get('welcome', ''));
+  }
+  // El mensaje de bienvenida es privado: llega de la base con el código del QR.
+  function letter(text) {
+    if (!text || $('gate').hidden) return;
+    $('closedText').textContent = text;
+    $('closed').classList.add('letter');
   }
 
   async function rpc(name, args) {
@@ -251,14 +259,21 @@
     };
     i.src = src;
   }
-  // Con solo el QR se puede ver la foto de Santa, nada más.
-  async function firstPhoto() {
-    const waiting = !store.get('photo', '');
-    $('closedPhoto').classList.toggle('waiting', waiting);
-    const slow = setTimeout(() => $('closedPhoto').classList.remove('waiting'), 4000);
-    try { photo(await rpc('child_photo', { p_token: token })); } catch { /* queda la foto guardada o el dibujo */ }
+  // Con solo el QR se ven la foto y el mensaje de bienvenida, nada más.
+  async function door() {
+    const show = () => $('closed').classList.remove('waiting');
+    if (!store.get('welcome', '')) $('closed').classList.add('waiting');
+    const slow = setTimeout(show, 4000);
+    try {
+      const d = await rpc('child_door', { p_token: token });
+      if (d) {
+        photo(d.photo);
+        store.set('welcome', d.welcome || '');
+        letter(d.welcome);
+      }
+    } catch { /* queda lo guardado o el mensaje general */ }
     clearTimeout(slow);
-    $('closedPhoto').classList.remove('waiting');
+    show();
   }
 
   function badges() {
@@ -305,6 +320,7 @@
         access = '';
         store.set('access', '');
         askWord();
+        door();
         return;
       }
       $('closed').hidden = true;
@@ -472,7 +488,7 @@
       $('enter').disabled = false;
     }
   };
-  if (access) poll(); else { askWord(); firstPhoto(); }
+  if (access) poll(); else { askWord(); door(); }
   let lastPoll = 0;
   setInterval(() => {
     if (document.hidden || Date.now() - lastPoll < (view === 'chat' ? CHAT_POLL_MS : POLL_MS) - 50) return;

@@ -213,6 +213,25 @@
     await load();
   }
   const LOCALE = navigator.language?.startsWith('es') ? navigator.language : 'es';
+  confirmTwice($('wipe'), 'Borrar todo el chat y los videos', '¿Seguro? No se puede deshacer. Borrar todo', async () => {
+    if ($('sendBtn').disabled) return say('Espera a que termine el envío.');
+    await api('/rest/v1/messages?id=gt.0', { method: 'DELETE' });
+    await sweep(0);
+    await load();
+    say('El chat quedó vacío.');
+  });
+  // Borra los archivos de videos que ya no están en el chat.
+  async function sweep(minAge) {
+    const list = (prefix) => api('/storage/v1/object/list/videos', { method: 'POST', body: { prefix, limit: 1000 } });
+    const [folders, rows] = await Promise.all([list(''), api('/rest/v1/messages?select=paths&kind=eq.video')]);
+    const used = new Set(rows.flatMap((m) => m.paths.map((p) => p.split('/')[0])));
+    for (const f of folders.filter((x) => !used.has(x.name))) {
+      const files = await list(f.name);
+      if (files.length && files.every((x) => Date.now() - new Date(x.created_at) >= minAge)) {
+        await removeFiles(files.map((x) => `${f.name}/${x.name}`));
+      }
+    }
+  }
   const stamp = (d) => new Date(d).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
   const drawn = new Set();
@@ -346,6 +365,7 @@
       $('login').hidden = true;
       $('desk').hidden = false;
       $('log').scrollTop = $('log').scrollHeight;
+      sweep(20 * 60000).catch(console.error);   // no toca una subida en curso
     } catch (e) {
       console.error(e);
       if (e.denied) { keep(null); showLogin('Esta cuenta no tiene permiso para entrar al taller.'); }
