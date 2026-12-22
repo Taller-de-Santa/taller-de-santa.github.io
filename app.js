@@ -240,6 +240,25 @@
     if (!/^data:image\/(webp|jpeg|png);base64,/.test(src || '')) return;
     document.querySelectorAll('.santa-photo').forEach((i) => { i.src = src; });
     store.set('photo', src);
+    // Ícono de la pestaña y de la pantalla de inicio del iPhone.
+    const i = new Image();
+    i.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 192;
+      c.getContext('2d').drawImage(i, 0, 0, 192, 192);
+      const png = c.toDataURL('image/png');
+      document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach((l) => { l.href = png; });
+    };
+    i.src = src;
+  }
+  // Con solo el QR se puede ver la foto de Santa, nada más.
+  async function firstPhoto() {
+    const waiting = !store.get('photo', '');
+    $('closedPhoto').classList.toggle('waiting', waiting);
+    const slow = setTimeout(() => $('closedPhoto').classList.remove('waiting'), 4000);
+    try { photo(await rpc('child_photo', { p_token: token })); } catch { /* queda la foto guardada o el dibujo */ }
+    clearTimeout(slow);
+    $('closedPhoto').classList.remove('waiting');
   }
 
   function badges() {
@@ -453,7 +472,7 @@
       $('enter').disabled = false;
     }
   };
-  if (access) poll(); else askWord();
+  if (access) poll(); else { askWord(); firstPhoto(); }
   let lastPoll = 0;
   setInterval(() => {
     if (document.hidden || Date.now() - lastPoll < (view === 'chat' ? CHAT_POLL_MS : POLL_MS) - 50) return;
