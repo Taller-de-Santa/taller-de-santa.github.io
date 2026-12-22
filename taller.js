@@ -325,6 +325,81 @@
     ping();
   }
 
+  /* ---------- Avisos en este dispositivo ---------- */
+  const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const rpc = (name, body = {}) => api(`/rest/v1/rpc/${name}`, { method: 'POST', body });
+  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const worker = () => navigator.serviceWorker.register('aviso-sw.js', { scope: './taller.html' });
+  let pushKey = null;
+
+  function alerts(state, text) {
+    $('alertText').textContent = text;
+    $('alertOn').hidden = state !== 'off';
+    $('alertTest').hidden = $('alertOff').hidden = state !== 'on';
+  }
+  const saveSub = (sub) => rpc('push_subscribe', {
+    p_endpoint: sub.endpoint, p_p256dh: b64(sub.getKey('p256dh')), p_auth: b64(sub.getKey('auth'))
+  });
+  async function setupAlerts() {
+    if (isIos && !standalone) {
+      return alerts('none', 'Para recibir avisos en el iPhone, abre este panel en Safari, toca Compartir y luego "Agregar a inicio". Después ábrelo desde ese ícono y activa los avisos aquí.');
+    }
+    if (!canPush) return alerts('none', 'Este navegador no permite avisos.');
+    if (Notification.permission === 'denied') {
+      return alerts('none', 'Los avisos están bloqueados. Actívalos en los ajustes de notificaciones de este dispositivo y vuelve a abrir el panel.');
+    }
+    // La llave se pide antes: el iPhone exige que el permiso salga justo al tocar el botón.
+    pushKey = await rpc('push_key');
+    const reg = await worker();
+    const sub = await reg.pushManager.getSubscription();
+    if (sub && Notification.permission === 'granted') {
+      await saveSub(sub);
+      return alerts('on', 'Activados en este dispositivo.');
+    }
+    alerts('off', 'Recibe un aviso discreto en este dispositivo, sin nombres ni el texto del mensaje.');
+  }
+  $('alertOn').onclick = async () => {
+    $('alertOn').disabled = true;
+    try {
+      if (await Notification.requestPermission() !== 'granted') return await setupAlerts();
+      const reg = await worker();
+      for (let i = 0; i < 50 && !reg.active; i++) await new Promise((r) => setTimeout(r, 100));
+      const raw = atob(pushKey.replace(/-/g, '+').replace(/_/g, '/'));
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0))
+      });
+      await saveSub(sub);
+      alerts('on', 'Activados en este dispositivo. Toca "Probar aviso" para comprobarlo.');
+    } catch (e) {
+      console.error(e);
+      alerts('off', 'No se pudieron activar. Revisa tu conexión e intenta otra vez.');
+    } finally {
+      $('alertOn').disabled = false;
+    }
+  };
+  $('alertTest').onclick = async () => {
+    try {
+      await rpc('push_test');
+      $('alertText').textContent = 'Enviado. Bloquea la pantalla: debe llegar en unos segundos.';
+    } catch (e) {
+      console.error(e);
+      $('alertText').textContent = 'No se pudo enviar la prueba. Intenta otra vez.';
+    }
+  };
+  $('alertOff').onclick = async () => {
+    try {
+      const sub = await (await worker()).pushManager.getSubscription();
+      if (sub) { await rpc('push_unsubscribe', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
+      await setupAlerts();
+    } catch (e) {
+      console.error(e);
+      $('alertText').textContent = 'No se pudieron desactivar. Intenta otra vez.';
+    }
+  };
+
   /* ---------- Código QR ---------- */
   const childLink = () => `${new URL('./', location.href.split(/[?#]/)[0]).href}#${token}`;
   function drawQr() {
@@ -371,6 +446,7 @@
       $('login').hidden = true;
       $('desk').hidden = false;
       $('log').scrollTop = $('log').scrollHeight;
+      setupAlerts().catch((e) => { console.error(e); alerts('none', 'No se pudieron revisar los avisos. Recarga la página.'); });
       sweep(20 * 60000).catch(console.error);   // no toca una subida en curso
     } catch (e) {
       console.error(e);

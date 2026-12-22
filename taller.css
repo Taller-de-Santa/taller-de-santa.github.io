@@ -20,6 +20,12 @@ button { min-height: 46px; padding: 0 18px; border-radius: 12px; font-weight: 70
   .desk header { grid-column: 1 / -1; }
 }
 .talk { min-width: 0; }
+.alerts h2 { margin-bottom: 6px; }
+.alerts p { margin: 0 0 12px; color: var(--mist); }
+@media (min-width: 860px) {
+  .desk { grid-template-rows: auto auto 1fr; }
+  .talk { grid-row: 2 / span 2; }
+}
 .chat { height: 56vh; min-height: 340px; border-radius: 16px 16px 0 0; overflow: hidden; }
 .chat .none { margin: auto; text-align: center; max-width: 30ch; color: #5d5347; }
 .initial { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: var(--ink); font-size: 23px; font-weight: 800; }
@@ -52,7 +58,7 @@ progress { width: 100%; height: 14px; accent-color: var(--gold); }
 .hint { color: var(--mist); font-size: 16px; }
 @media print {
   body { background: #fff; }
-  .talk, .desk header, .noprint, .qr h2 { display: none !important; }
+  .talk, .alerts, .desk header, .noprint, .qr h2 { display: none !important; }
   .desk { display: block; padding: 0; }
   .ticket { width: 90mm; margin: 0 auto; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

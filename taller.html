@@ -5,10 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14283f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Taller">
 <title>Taller</title>
+<link rel="manifest" href="taller.webmanifest">
+<link rel="icon" href="assets/taller-192.png">
+<link rel="apple-touch-icon" href="assets/taller-192.png">
 <link rel="stylesheet" href="base.css?v=8">
 <link rel="stylesheet" href="chat.css?v=8">
-<link rel="stylesheet" href="taller.css?v=8">
+<link rel="stylesheet" href="taller.css?v=9">
 </head>
 <body>
 <main id="login" class="login" hidden>
@@ -80,6 +86,16 @@
     </form>
   </section>
 
+  <section class="alerts" aria-label="Avisos">
+    <h2>Avisos</h2>
+    <p id="alertText"></p>
+    <div class="row">
+      <button type="button" id="alertOn" class="primary" hidden>Avisarme cuando escriba</button>
+      <button type="button" id="alertTest" class="secondary" hidden>Probar aviso</button>
+      <button type="button" id="alertOff" class="quiet" hidden>Desactivar</button>
+    </div>
+  </section>
+
   <section class="qr" aria-label="Código QR">
     <h2>Código QR de <span class="kid">ella</span></h2>
     <div class="ticket">
@@ -100,6 +116,6 @@
 
 <script src="config.js"></script>
 <script src="assets/qrcode.js"></script>
-<script src="taller.js?v=8"></script>
+<script src="taller.js?v=9"></script>
 </body>
 </html>

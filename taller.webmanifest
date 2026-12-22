@@ -1,0 +1,14 @@
+{
+  "name": "Taller",
+  "short_name": "Taller",
+  "id": "taller.html",
+  "start_url": "taller.html",
+  "scope": "taller.html",
+  "display": "standalone",
+  "background_color": "#14283f",
+  "theme_color": "#14283f",
+  "icons": [
+    { "src": "assets/taller-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/taller-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
