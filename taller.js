@@ -122,7 +122,9 @@
         const path = `${id}/${i}`;
         // slice() no copia el archivo en memoria, y sirve también con una sola parte.
         await upload(path, file.slice(i * PART, (i + 1) * PART, type), type, (n) => {
-          $('progress').value = (i * PART + n) / file.size * 100;
+          const pct = Math.min(99, Math.round((i * PART + n) / file.size * 100));
+          $('progress').value = pct;
+          say(`Subiendo el video: ${pct} %. No cierres esta página.`);
         });
         done.push(path);
         row.urls.push(await sign(path));
@@ -143,7 +145,7 @@
     e.preventDefault();
     const file = $('file').files[0];
     const link = $('link').value.trim();
-    const row = { body: $('body').value.trim() };
+    const row = { body: [file ? $('title').value.trim() : '', $('body').value.trim()].filter(Boolean).join('\n') };
     if (!file && !link && !row.body) return say('Escribe un mensaje o agrega un video.');
     if (file && link) return say('Elige una sola cosa: el video o el enlace.');
     if (link && !link.startsWith('https://')) return say('El enlace debe empezar con https://');
@@ -153,7 +155,7 @@
       if (at < new Date()) return say('La hora de entrega ya pasó. Elige otra.');
       row.publish_at = at.toISOString();
     }
-    $('sendBtn').disabled = true;
+    $('sendBtn').disabled = $('sendVideo').disabled = $('clearFile').disabled = true;
     try {
       if (file) await sendVideo(file, row);
       else if (link) await insert({ ...row, kind: 'link', urls: [link] });
@@ -166,15 +168,22 @@
       await load();
     } catch (err) {
       console.error(err);
-      say('No se pudo enviar. Revisa tu conexión y vuelve a tocar Enviar.');
+      const code = /: (\d{3})/.exec(err.message)?.[1];
+      say(`No se pudo enviar${code ? ` (error ${code})` : ''}. Revisa tu conexión y vuelve a tocar Enviar.`);
     } finally {
-      $('sendBtn').disabled = false;
+      $('sendBtn').disabled = $('sendVideo').disabled = $('clearFile').disabled = false;
     }
   };
+  let previewUrl = '';
   function fileLabel() {
     const f = $('file').files[0];
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = f ? URL.createObjectURL(f) : '';
+    if (f) $('preview').src = previewUrl; else $('preview').removeAttribute('src');
     $('fileName').textContent = f ? `${f.name} (${Math.max(1, Math.round(f.size / 1048576))} MB)` : '';
     $('picked').hidden = !f;
+    $('pick').hidden = !!f;
+    if (f) { say(''); $('picked').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   }
   $('file').onchange = fileLabel;
   $('clearFile').onclick = () => { $('file').value = ''; fileLabel(); };

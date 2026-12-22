@@ -6,9 +6,9 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Taller</title>
-<link rel="stylesheet" href="base.css?v=3">
-<link rel="stylesheet" href="chat.css?v=3">
-<link rel="stylesheet" href="taller.css?v=3">
+<link rel="stylesheet" href="base.css?v=4">
+<link rel="stylesheet" href="chat.css?v=4">
+<link rel="stylesheet" href="taller.css?v=4">
 </head>
 <body>
 <main id="login" class="login" hidden>
@@ -41,18 +41,29 @@
       <div id="log" class="log"></div>
     </div>
     <form id="compose">
-      <div class="picked" id="picked" hidden><span id="fileName"></span><button type="button" id="clearFile" class="quiet">Quitar</button></div>
       <div class="bar">
         <div class="box">
           <label class="sr" for="body">Mensaje de Santa</label>
           <textarea id="body" rows="1" maxlength="2000" placeholder="Escribe como Santa"></textarea>
-          <label class="icon file" title="Agregar video"><input id="file" type="file" accept="video/*" aria-label="Agregar video">
+          <label class="icon" for="file" title="Agregar video">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.500 11.500 12 20a5.500 5.500 0 0 1-8-8l9-8.500a3.700 3.700 0 0 1 5.200 5.200L9.500 17a1.800 1.800 0 0 1-2.600-2.600l7.600-7.400"/></svg>
           </label>
         </div>
         <button class="go" id="sendBtn" aria-label="Enviar como Santa">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.500 22 12 3 3.500 3 10l12 2-12 2z"/></svg>
         </button>
+      </div>
+      <label class="primary pick" id="pick"><input id="file" type="file" accept="video/*,.mp4,.mov,.m4v">Enviar un video a Luchi</label>
+      <div class="picked" id="picked" hidden>
+        <video id="preview" muted playsinline controls preload="metadata"></video>
+        <p id="fileName"></p>
+        <label class="field">Título del video (opcional)
+          <input id="title" type="text" maxlength="200" autocomplete="off" placeholder="Un saludo desde mi taller">
+        </label>
+        <div class="row">
+          <button class="primary" id="sendVideo">Enviar a Luchi</button>
+          <button type="button" id="clearFile" class="quiet">Quitar</button>
+        </div>
       </div>
       <progress id="progress" max="100" value="0" hidden></progress>
       <p id="status" role="status" hidden></p>
@@ -88,6 +99,6 @@
 
 <script src="config.js"></script>
 <script src="assets/qrcode.js"></script>
-<script src="taller.js?v=3"></script>
+<script src="taller.js?v=4"></script>
 </body>
 </html>
