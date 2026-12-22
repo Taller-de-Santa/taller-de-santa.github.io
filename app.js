@@ -21,14 +21,10 @@
   // El código llega en el QR como #código. Se deja en la dirección para que
   // funcione también al agregar la app a la pantalla de inicio del iPhone.
   let token = location.hash.slice(1);
-  if (token) {
-    if (token !== store.get('token', '')) store.set('access', '');
-    store.set('token', token);
-  } else {
-    token = store.get('token', '');
-  }
-  // Se recibe al escribir la palabra clave; el celular la recuerda.
-  let access = store.get('access', '');
+  if (token) store.set('token', token); else token = store.get('token', '');
+  // Se recibe al escribir la palabra clave. No se guarda: se pide cada vez que se abre la app.
+  let access = '';
+  try { localStorage.removeItem('syl.access'); } catch { /* modo privado */ }
 
   let kid = store.get('name', '');   // el nombre llega de la base privada
   const setName = (n) => { if (n) { kid = n; store.set('name', n); countdown(); } };
@@ -313,17 +309,25 @@
   /* ---------- Conexión ---------- */
   let busy = false;
   let sending = 0;
+  function lock() {
+    access = '';
+    version = '';
+    messages = [];
+    pending = [];
+    firstLoad = true;
+    if (!$('player').hidden) closePlayer();
+    $('gallery').replaceChildren();
+    $('log').replaceChildren();
+    askWord();
+    door();
+  }
   async function poll() {
     if (busy || sending || !access) return;
     busy = true;
     try {
       const d = await rpc('child_feed', { p_token: access, p_version: version });
       if (d.error) {
-        version = '';
-        access = '';
-        store.set('access', '');
-        askWord();
-        door();
+        lock();
         return;
       }
       $('closed').hidden = true;
@@ -475,7 +479,6 @@
       const d = await rpc('child_enter', { p_token: token, p_word: $('word').value });
       if (d.access) {
         access = d.access;
-        store.set('access', access);
         $('word').value = '';
         $('word').blur();
         await poll();
@@ -492,12 +495,20 @@
       $('enter').disabled = false;
     }
   };
-  if (access) poll(); else { askWord(); door(); }
+  askWord();
+  door();
   let lastPoll = 0;
   setInterval(() => {
     if (document.hidden || Date.now() - lastPoll < (view === 'chat' ? CHAT_POLL_MS : POLL_MS) - 50) return;
     lastPoll = Date.now();
     poll();
   }, 1000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  // Si la app queda en segundo plano más de diez minutos, al volver pide la palabra otra vez.
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (access && hiddenAt && Date.now() - hiddenAt > 10 * 60000) lock(); else poll();
+  });
+  // Al volver con el botón "atrás", el navegador puede mostrar la app como estaba.
+  addEventListener('pageshow', (e) => { if (e.persisted && access) lock(); });
 })();
