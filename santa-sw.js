@@ -1,6 +1,15 @@
 // Avisos de Santa. No guarda páginas ni cambia cómo carga la app.
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  await self.clients.claim();
+  // Si quedó abierta atrás una ventana con la app vieja, se pone al día sola.
+  for (const c of await self.clients.matchAll({ type: 'window' })) {
+    const u = new URL(c.url);
+    if (c.visibilityState === 'visible' || u.pathname.endsWith('/taller.html')) continue;
+    u.searchParams.set('n', Date.now());
+    c.navigate(u.href).catch(() => {});
+  }
+})()));
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data.json(); } catch { /* aviso sin texto */ }

@@ -405,6 +405,8 @@
   const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   let pushKey = '';
   let pushReady = false;
+  const ASK = '¡Jo, jo, jo! ¿Quieres que te avise cuando te escriba?';
+  const worker = () => navigator.serviceWorker.register('santa-sw.js', { scope: './' });
   function offer(text) {
     $('notifyText').textContent = text;
     $('notifyOn').hidden = false;
@@ -417,7 +419,7 @@
     if (d.error) throw new Error(d.error);
   }
   async function subscribe() {
-    const reg = await navigator.serviceWorker.register('santa-sw.js', { scope: './' });
+    const reg = await worker();
     for (let i = 0; i < 50 && !reg.active; i++) await new Promise((r) => setTimeout(r, 100));
     const raw = atob(pushKey.replace(/-/g, '+').replace(/_/g, '/'));
     const sub = await reg.pushManager.getSubscription() || await Promise.race([
@@ -430,24 +432,27 @@
   async function setupPush() {
     if (pushReady || !canPush || Notification.permission === 'denied') return;
     pushReady = true;
-    const ask = '¿Quieres que Santa te avise cuando te escriba?';
+    worker().catch(() => {});   // también pone al día una ventana vieja que haya quedado abierta
     try {
       pushKey = await rpc('child_push_key', { p_token: access });
       if (!pushKey) return;
-      if (Notification.permission === 'granted') await subscribe(); else offer(ask);
+      if (Notification.permission === 'granted') await subscribe(); else offer(ASK);
     } catch {
-      if (pushKey) offer(ask); else pushReady = false;
+      if (pushKey) offer(ASK); else pushReady = false;
     }
   }
   $('notifyOn').onclick = async () => {
     $('notifyOn').disabled = true;
     try {
       // El iPhone exige que el permiso salga justo al tocar el botón.
-      const answer = await Notification.requestPermission();
-      if (answer !== 'granted') { $('notify').hidden = answer === 'denied'; return; }
+      const asking = Notification.requestPermission();
+      $('notifyText').textContent = 'Ahora toca «Permitir».';
+      const answer = await asking;
+      if (answer === 'denied') { $('notify').hidden = true; return; }
+      if (answer !== 'granted') return offer(ASK);
       await subscribe();
       $('notifyOn').hidden = true;
-      $('notifyText').textContent = '¡Listo! Santa te avisará cuando te escriba.';
+      $('notifyText').textContent = '¡Listo! Te avisaré cuando te escriba.';
       setTimeout(() => { $('notify').hidden = true; }, 6000);
     } catch {
       offer('El aviso se quedó atorado en la nieve. Toca el botón otra vez.');
