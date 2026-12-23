@@ -46,6 +46,11 @@ body { height: 100dvh; overflow: hidden; background: linear-gradient(#14283f, #2
 .lock { position: absolute; right: 12px; bottom: 10px; width: 46px; height: 46px; border-radius: 50%; background: var(--snow); display: grid; place-items: center; font-size: 24px; line-height: 1; }
 @keyframes wiggle { 0%, 80%, 100% { transform: none; } 85%, 95% { transform: rotate(-7deg); } 90% { transform: rotate(7deg); } }
 
+.notify { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px; margin: 6px 18px 16px; padding: 14px 16px; border-radius: 18px; background: var(--paper); color: var(--ink); }
+.notify p { margin: 0; flex: 1 1 190px; font-weight: 700; }
+.notify button { min-height: 48px; padding: 0 22px; border-radius: 24px; background: var(--red); color: #fff; font-weight: 800; }
+.notify button:disabled { opacity: .6; }
+
 .empty { text-align: center; padding: 18vh 24px 0; }
 .empty h2 { margin: 0 0 6px; font-size: 25px; }
 .empty p { margin: 0; color: var(--mist); }

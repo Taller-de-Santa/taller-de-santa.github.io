@@ -398,6 +398,64 @@
     for (let i = 0; i <= 12; i += 2) [5200, 6350, 7480].forEach((f) => ding(f, t0 + i * .19, .035, .13));
   }
 
+  /* ---------- Avisos de Santa con la app cerrada ---------- */
+  const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && (!isIos || standalone);
+  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  let pushKey = '';
+  let pushReady = false;
+  function offer(text) {
+    $('notifyText').textContent = text;
+    $('notifyOn').hidden = false;
+    $('notify').hidden = false;
+  }
+  async function saveSub(sub) {
+    const d = await rpc('child_push_on', {
+      p_token: access, p_endpoint: sub.endpoint, p_p256dh: b64(sub.getKey('p256dh')), p_auth: b64(sub.getKey('auth'))
+    });
+    if (d.error) throw new Error(d.error);
+  }
+  async function subscribe() {
+    const reg = await navigator.serviceWorker.register('santa-sw.js', { scope: './' });
+    for (let i = 0; i < 50 && !reg.active; i++) await new Promise((r) => setTimeout(r, 100));
+    const raw = atob(pushKey.replace(/-/g, '+').replace(/_/g, '/'));
+    const sub = await reg.pushManager.getSubscription() || await Promise.race([
+      reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) }),
+      new Promise((_, no) => setTimeout(() => no(new Error('sin respuesta')), 20000))
+    ]);
+    await saveSub(sub);
+  }
+  // Se revisa una vez al entrar. Si el permiso ya está dado, se renueva sin preguntar.
+  async function setupPush() {
+    if (pushReady || !canPush || Notification.permission === 'denied') return;
+    pushReady = true;
+    const ask = '¿Quieres que Santa te avise cuando te escriba?';
+    try {
+      pushKey = await rpc('child_push_key', { p_token: access });
+      if (!pushKey) return;
+      if (Notification.permission === 'granted') await subscribe(); else offer(ask);
+    } catch {
+      if (pushKey) offer(ask); else pushReady = false;
+    }
+  }
+  $('notifyOn').onclick = async () => {
+    $('notifyOn').disabled = true;
+    try {
+      // El iPhone exige que el permiso salga justo al tocar el botón.
+      const answer = await Notification.requestPermission();
+      if (answer !== 'granted') { $('notify').hidden = answer === 'denied'; return; }
+      await subscribe();
+      $('notifyOn').hidden = true;
+      $('notifyText').textContent = '¡Listo! Santa te avisará cuando te escriba.';
+      setTimeout(() => { $('notify').hidden = true; }, 6000);
+    } catch {
+      offer('El aviso se quedó atorado en la nieve. Toca el botón otra vez.');
+    } finally {
+      $('notifyOn').disabled = false;
+    }
+  };
+
   /* ---------- Conexión ---------- */
   let busy = false;
   let sending = 0;
@@ -438,6 +496,7 @@
         render();
         if (fresh) jingle();
         firstLoad = false;
+        setupPush();
       }
       presence(d);
       messages.filter((m) => m.locked && (won.has(m.id) || opened.has(m.id))).forEach((m) => tellWin(m.id));

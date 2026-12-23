@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="base.css?v=9">
 <link rel="stylesheet" href="chat.css?v=9">
-<link rel="stylesheet" href="app.css?v=12">
+<link rel="stylesheet" href="app.css?v=14">
 <link rel="stylesheet" href="juego.css?v=9">
 </head>
 <body>
@@ -43,6 +43,10 @@
   </header>
 
   <main id="videos" class="view" tabindex="-1">
+    <div id="notify" class="notify" hidden>
+      <p id="notifyText" role="status"></p>
+      <button type="button" id="notifyOn">Sí, avísame</button>
+    </div>
     <div id="gallery" class="gallery"></div>
     <div id="noVideos" class="empty" hidden>
       <h2>El trineo viene en camino</h2>
@@ -98,6 +102,6 @@
 
 <script src="config.js"></script>
 <script src="juego.js?v=9"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

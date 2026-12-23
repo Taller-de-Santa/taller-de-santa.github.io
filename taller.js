@@ -455,6 +455,12 @@
   const saveSub = (sub) => rpc('push_subscribe', {
     p_endpoint: sub.endpoint, p_p256dh: b64(sub.getKey('p256dh')), p_auth: b64(sub.getKey('auth'))
   });
+  // Dice si el celular de ella ya recibe los avisos de Santa.
+  async function kidAlerts() {
+    const n = await rpc('santa_push_count');
+    $('kidAlerts').textContent = n ? `Celular de ${kid}: avisos de Santa activados.`
+      : `Celular de ${kid}: avisos de Santa sin activar. Se activan allá, en la pestaña Videos, con el botón "Sí, avísame".`;
+  }
   async function setupAlerts() {
     if (isIos && !standalone) {
       return alerts('none', 'Para recibir avisos en el iPhone, abre este panel en Safari, toca Compartir y luego "Agregar a inicio". Después ábrelo desde ese ícono y activa los avisos aquí.');
@@ -568,6 +574,7 @@
       $('desk').hidden = false;
       $('log').scrollTop = $('log').scrollHeight;
       setupAlerts().catch((e) => { console.error(e); alerts('none', 'No se pudieron revisar los avisos. Recarga la página.'); });
+      kidAlerts().catch(console.error);
       sweep(20 * 60000).catch(console.error);   // no toca una subida en curso
     } catch (e) {
       console.error(e);
