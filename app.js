@@ -203,6 +203,7 @@
     $('player').classList.remove('doc');
     $('player').setAttribute('aria-label', 'Video de Santa');
     $('sheets').replaceChildren();
+    if (owed) jingle();
   }
   $('video').addEventListener('error', () => {
     if ($('video').getAttribute('src')) $('playerText').textContent = 'El video se quedó atorado en la nieve. Ciérralo y tócalo otra vez.';
@@ -338,7 +339,9 @@
   let audio;
   addEventListener('pointerdown', () => {
     const A = window.AudioContext || window.webkitAudioContext;
-    if (A) { audio ??= new A(); audio.resume(); }
+    if (!A) return;
+    audio ??= new A();
+    audio.resume().then(() => { if (owed) jingle(); }).catch(() => {});
   });
   function bells() {
     if (!audio || audio.state !== 'running') return;
@@ -355,10 +358,51 @@
     }));
   }
 
+  // «Navidad, Navidad» con campanas: suena cada vez que Santa escribe o manda un regalo.
+  // Si el celular aún no deja sonar, o hay un video abierto, queda pendiente para después.
+  let owed = false;
+  let ringing = 0;
+  async function jingle() {
+    owed = true;
+    if (!audio || (!$('player').hidden && !$('player').classList.contains('doc'))) return;
+    if (audio.state !== 'running') {
+      try { await audio.resume(); } catch { return; }
+    }
+    if (!owed || audio.state !== 'running') return;
+    owed = false;
+    if (audio.currentTime < ringing) return;
+    const t0 = audio.currentTime + .05;
+    ringing = t0 + 3.4;
+    const out = audio.createDynamicsCompressor();
+    out.connect(audio.destination);
+    const ding = (f, at, vol, long) => {
+      const o = audio.createOscillator();
+      const g = audio.createGain();
+      o.frequency.value = f;
+      g.gain.setValueAtTime(.0001, at);
+      g.gain.exponentialRampToValueAtTime(vol, at + .008);
+      g.gain.exponentialRampToValueAtTime(.0001, at + long);
+      o.connect(g).connect(out);
+      o.start(at);
+      o.stop(at + long + .02);
+    };
+    const [C, D, E, G] = [1046.5, 1174.66, 1318.51, 1567.98];
+    [[E, 0], [E, 1], [E, 2], [E, 4], [E, 5], [E, 6], [E, 8], [G, 9], [C, 10], [D, 11.5], [E, 12]].forEach(([f, beat]) => {
+      const at = t0 + beat * .19;
+      const long = beat === 12 ? 1.1 : .6;
+      ding(f, at, .3, long);
+      ding(f * 2, at, .12, long * .7);
+      ding(f * 3.01, at, .06, long * .4);
+    });
+    // Cascabeles del trineo marcando el paso.
+    for (let i = 0; i <= 12; i += 2) [5200, 6350, 7480].forEach((f) => ding(f, t0 + i * .19, .035, .13));
+  }
+
   /* ---------- Conexión ---------- */
   let busy = false;
   let sending = 0;
   function lock() {
+    owed = false;
     access = '';
     version = '';
     messages = [];
@@ -385,12 +429,14 @@
       if (d.messages) {
         photo(d.photo);
         setName(d.name);
-        const known = new Set(messages.map((m) => m.id));
-        const fresh = d.messages.some((m) => m.sender === 'santa' && !known.has(m.id));
+        // También suena al entrar, si Santa escribió mientras la app estaba cerrada.
+        const last = Math.max(0, ...d.messages.filter((m) => m.sender === 'santa').map((m) => Number(m.id)));
+        const fresh = last > store.get('heard', 0);
+        if (fresh) store.set('heard', last);
         messages = d.messages;
         version = d.version;
         render();
-        if (fresh && !firstLoad) bells();
+        if (fresh) jingle();
         firstLoad = false;
       }
       presence(d);
