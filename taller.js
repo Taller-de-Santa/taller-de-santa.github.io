@@ -151,6 +151,7 @@
     if (file && link) return say('Elige una sola cosa: el video o el enlace.');
     if (link && !link.startsWith('https://')) return say('El enlace debe empezar con https://');
     if (file && !file.size) return say('Ese archivo está vacío. Elige otro.');
+    if (file || link) row.game = $('game').checked;
     if ($('when').value) {
       const at = new Date($('when').value);
       if (at < new Date()) return say('La hora de entrega ya pasó. Elige otra.');
@@ -186,6 +187,7 @@
     $('pick').hidden = !!f;
     if (f) { say(''); $('picked').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   }
+  $('tryGame').onclick = () => window.SYL_GAME.open({ prize: 'Terminar la prueba' });
   $('file').onchange = fileLabel;
   $('clearFile').onclick = () => { $('file').value = ''; fileLabel(); };
 
@@ -256,13 +258,23 @@
       from = m.sender;
       if (drawn.size && !drawn.has(m.id)) b.classList.add('new');
       if (m.poster) { const i = el('img', 'poster'); i.src = m.poster; i.alt = ''; b.append(i); }
-      if (m.kind !== 'text') b.append(el('span', 'kind', m.kind === 'video' ? 'Video' : 'Enlace de video'));
+      if (m.kind !== 'text') b.append(el('span', 'kind', (m.kind === 'video' ? 'Video' : 'Enlace de video')
+        + (!m.game ? '' : m.won_at ? `. Ganó el juego: ${stamp(m.won_at)}` : '. Aún no gana el juego')));
       if (m.body) b.append(el('span', 'text', m.body));
       const meta = el('span', 'meta');
       const del = el('button');
       del.type = 'button';
       confirmTwice(del, 'Borrar', '¿Seguro? Borrar', () => removeMessage(m));
       const hour = at.toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' });
+      if (m.game && !m.won_at) {
+        const free = el('button');
+        free.type = 'button';
+        confirmTwice(free, 'Quitar juego', '¿Seguro? Quitar', async () => {
+          await api('/rest/v1/rpc/santa_unlock', { method: 'POST', body: { p_id: m.id } });
+          await load();
+        });
+        meta.append(free);
+      }
       meta.append(del, el('span', '', later ? `Se entrega: ${hour}` : hour));
       b.append(meta);
       nodes.push(b);
@@ -319,7 +331,7 @@
     }
     if (channel[0].photo) document.querySelectorAll('.santa-photo').forEach((i) => { i.src = channel[0].photo; });
     messages = list.reverse();
-    const next = messages.map((m) => m.id + (new Date(m.publish_at) > new Date() ? 'p' : '')).join();
+    const next = messages.map((m) => m.id + (new Date(m.publish_at) > new Date() ? 'p' : '') + (m.game ? (m.won_at ? 'w' : 'g') : '')).join();
     if (next !== signature || !messages.length) { signature = next; render(); }
     unread();
     ping();

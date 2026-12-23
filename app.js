@@ -99,15 +99,39 @@
     t.innerHTML = '<svg class="bow" viewBox="0 0 100 100" aria-hidden="true"><g fill="#f5bf4f" stroke="#c98d1d" stroke-width="3" stroke-linejoin="round"><path d="M46 56 28 88l12-3 5 9 9-36zM54 56l18 32-12-3-5 9-9-36z"/><path d="M50 50C36 22 8 20 8 42s26 26 42 8zM50 50c14-28 42-30 42-8S66 68 50 50z"/><circle cx="50" cy="50" r="10"/></g></svg>';
     return t.content.firstChild;
   }
+  // Algunos regalos se abren ganando en la máquina de frutas. Lo que ya vio no se vuelve a cerrar.
+  const won = new Set(store.get('won', []));
+  const locked = (m) => m.locked && !won.has(m.id) && !opened.has(m.id);
+  function win(m) {
+    won.add(m.id);
+    store.set('won', [...won]);
+    render();
+    tellWin(m.id);
+  }
+  // Si no hay internet justo al ganar, se avisa en la siguiente conexión.
+  const telling = new Set();
+  function tellWin(id) {
+    if (telling.has(id) || !access) return;
+    telling.add(id);
+    rpc('child_win', { p_token: access, p_id: id }).catch(() => {}).finally(() => telling.delete(id));
+  }
+  function touchClip(m) {
+    if (!locked(m)) return openClip(m);
+    window.SYL_GAME.open({ id: m.id, prize: 'Ver mi video', onWin: () => win(m), onCheer: bells, onPrize: () => openClip(m) });
+  }
   function frame(m) {
     const f = el('span', 'frame');
-    if (!opened.has(m.id)) { f.classList.add('gift'); f.append(bow()); }
+    if (!opened.has(m.id)) {
+      f.classList.add('gift');
+      f.append(bow());
+      if (locked(m)) f.append(el('span', 'lock', '🔒'));
+    }
     else if (m.poster?.startsWith(cfg.url)) f.style.backgroundImage = `url(${JSON.stringify(m.poster)})`;
     f.append(el('span', 'play'));
     return f;
   }
   function clipName(m) {
-    return opened.has(m.id) ? (m.body || 'Un video de Santa') : '¡Un regalo nuevo! Tócalo';
+    return opened.has(m.id) ? (m.body || 'Un video de Santa') : locked(m) ? '¡Un regalo nuevo! Juega para abrirlo' : '¡Un regalo nuevo! Tócalo';
   }
 
   let playing = 0;
@@ -166,7 +190,7 @@
       const b = el('button', 'card');
       b.type = 'button';
       b.append(frame(m), el('span', 'title', clipName(m)), el('span', 'when', dayLabel(m.at)));
-      b.onclick = () => openClip(m);
+      b.onclick = () => touchClip(m);
       return b;
     }));
     $('noVideos').hidden = clips.length > 0;
@@ -186,7 +210,7 @@
       c.type = 'button';
       c.setAttribute('aria-label', clipName(m));
       c.append(frame(m));
-      c.onclick = () => openClip(m);
+      c.onclick = () => touchClip(m);
       b.append(c);
     }
     const text = isClip(m) ? clipName(m) : m.body;
@@ -316,6 +340,7 @@
     pending = [];
     firstLoad = true;
     if (!$('player').hidden) closePlayer();
+    window.SYL_GAME.close();
     $('gallery').replaceChildren();
     $('log').replaceChildren();
     askWord();
@@ -344,6 +369,7 @@
         firstLoad = false;
       }
       presence(d);
+      messages.filter((m) => m.locked && (won.has(m.id) || opened.has(m.id))).forEach((m) => tellWin(m.id));
     } catch {
       if (firstLoad) showClosed('Hay mucha nieve en el camino', 'Revisa que tengas internet. Lo intento otra vez enseguida.');
     } finally {

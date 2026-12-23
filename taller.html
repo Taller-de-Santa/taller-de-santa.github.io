@@ -12,9 +12,10 @@
 <link rel="manifest" href="taller.webmanifest">
 <link rel="icon" href="assets/taller-192.png">
 <link rel="apple-touch-icon" href="assets/taller-192.png">
-<link rel="stylesheet" href="base.css?v=8">
-<link rel="stylesheet" href="chat.css?v=8">
-<link rel="stylesheet" href="taller.css?v=10">
+<link rel="stylesheet" href="base.css?v=9">
+<link rel="stylesheet" href="chat.css?v=9">
+<link rel="stylesheet" href="juego.css?v=9">
+<link rel="stylesheet" href="taller.css?v=11">
 </head>
 <body>
 <main id="login" class="login" hidden>
@@ -71,6 +72,10 @@
           <button type="button" id="clearFile" class="quiet">Quitar</button>
         </div>
       </div>
+      <div class="play-first">
+        <label><input id="game" type="checkbox" checked> Para abrir el video debe ganar el juego</label>
+        <button type="button" id="tryGame" class="quiet">Probar el juego</button>
+      </div>
       <progress id="progress" max="100" value="0" hidden></progress>
       <p id="status" role="status" hidden></p>
       <details>
@@ -116,6 +121,7 @@
 
 <script src="config.js"></script>
 <script src="assets/qrcode.js"></script>
-<script src="taller.js?v=10"></script>
+<script src="juego.js?v=9"></script>
+<script src="taller.js?v=11"></script>
 </body>
 </html>

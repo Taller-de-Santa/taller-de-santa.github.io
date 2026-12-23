@@ -43,6 +43,7 @@ body { height: 100dvh; overflow: hidden; background: linear-gradient(#14283f, #2
 .gift .play { display: none; }
 .bow { position: absolute; inset: 0; margin: auto; width: 96px; height: 96px; animation: wiggle 3.5s ease-in-out infinite; }
 .card:first-child .bow { width: 150px; height: 150px; }
+.lock { position: absolute; right: 12px; bottom: 10px; width: 46px; height: 46px; border-radius: 50%; background: var(--snow); display: grid; place-items: center; font-size: 24px; line-height: 1; }
 @keyframes wiggle { 0%, 80%, 100% { transform: none; } 85%, 95% { transform: rotate(-7deg); } 90% { transform: rotate(7deg); } }
 
 .empty { text-align: center; padding: 18vh 24px 0; }
