@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="base.css?v=9">
 <link rel="stylesheet" href="chat.css?v=9">
 <link rel="stylesheet" href="juego.css?v=9">
-<link rel="stylesheet" href="taller.css?v=11">
+<link rel="stylesheet" href="taller.css?v=12">
 </head>
 <body>
 <main id="login" class="login" hidden>
@@ -52,7 +52,7 @@
         <div class="box">
           <label class="sr" for="body">Mensaje de Santa</label>
           <textarea id="body" rows="1" maxlength="2000" placeholder="Escribe como Santa"></textarea>
-          <label class="icon" for="file" title="Agregar video">
+          <label class="icon" for="file" title="Agregar video o PDF">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.500 11.500 12 20a5.500 5.500 0 0 1-8-8l9-8.500a3.700 3.700 0 0 1 5.200 5.200L9.500 17a1.800 1.800 0 0 1-2.600-2.600l7.600-7.400"/></svg>
           </label>
         </div>
@@ -60,11 +60,13 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.500 22 12 3 3.500 3 10l12 2-12 2z"/></svg>
         </button>
       </div>
-      <label class="primary pick" id="pick"><input id="file" type="file" accept="video/*,.mp4,.mov,.m4v">Enviar un video a <span class="kid">ella</span></label>
+      <label class="primary pick" id="pick"><input id="file" type="file" accept="video/*,.mp4,.mov,.m4v,application/pdf,.pdf">Enviar un video a <span class="kid">ella</span></label>
+      <label class="primary pick" id="pickPdf"><input id="pdf" type="file" accept="application/pdf,.pdf">Enviar un PDF a <span class="kid">ella</span></label>
       <div class="picked" id="picked" hidden>
         <video id="preview" muted playsinline controls preload="metadata"></video>
+        <img id="sheet" alt="Primera página del PDF" hidden>
         <p id="fileName"></p>
-        <label class="field">Título del video (opcional)
+        <label class="field"><span id="titleLabel">Título del video (opcional)</span>
           <input id="title" type="text" maxlength="200" autocomplete="off" placeholder="Un saludo desde mi taller">
         </label>
         <div class="row">
@@ -73,7 +75,7 @@
         </div>
       </div>
       <div class="play-first">
-        <label><input id="game" type="checkbox" checked> Para abrir el video debe ganar el juego</label>
+        <label><input id="game" type="checkbox" checked> Para abrirlo debe ganar el juego</label>
         <button type="button" id="tryGame" class="quiet">Probar el juego</button>
       </div>
       <progress id="progress" max="100" value="0" hidden></progress>
@@ -122,6 +124,6 @@
 <script src="config.js"></script>
 <script src="assets/qrcode.js"></script>
 <script src="juego.js?v=9"></script>
-<script src="taller.js?v=11"></script>
+<script src="taller.js?v=12"></script>
 </body>
 </html>

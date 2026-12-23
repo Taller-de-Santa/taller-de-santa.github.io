@@ -61,6 +61,13 @@ nav svg { width: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke
 .player video { width: 100%; height: 100%; border-radius: 12px; }
 .player p { margin: 0; text-align: center; font-size: 19px; min-height: 1.45em; }
 
+.sheets { display: none; }
+.doc .sheets { display: block; min-height: 0; overflow-y: auto; overscroll-behavior: contain; outline: 0; }
+.doc video { display: none; }
+.sheets img { display: block; width: 100%; max-width: 900px; min-height: 60vh; margin: 0 auto 12px; border-radius: 6px; background: var(--paper); }
+.sheets img.ready { min-height: 0; }
+.frame.sheet { background-position: top; background-color: var(--paper); }
+
 /* Con el teclado abierto se esconde el menú para dejar espacio al chat */
 .app.typing nav { display: none; }
 .app.in-chat { grid-template-rows: minmax(0, 1fr) auto; }

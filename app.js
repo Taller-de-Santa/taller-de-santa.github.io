@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const cfg = window.SYL_CONFIG || {};
   const STICKERS = ['🎅', '❤️', '🦌', '🎁', '🍪', '😂', '🌟', '🎄', '⛄', '😍', '🤗', '👋', '🙏', '🥳'];
-  const APP = 2;            // versión de la app: la base sabe así qué puede mostrarle
+  const APP = 3;            // versión de la app: la base sabe así qué puede mostrarle
   const POLL_MS = 5000;
   const CHAT_POLL_MS = 2000;
   const LOCALE = navigator.language?.startsWith('es') ? navigator.language : 'es';
@@ -118,7 +118,7 @@
   }
   function touchClip(m) {
     if (!locked(m)) return openClip(m);
-    window.SYL_GAME.open({ id: m.id, prize: 'Ver mi video', onWin: () => win(m), onCheer: bells, onPrize: () => openClip(m) });
+    window.SYL_GAME.open({ id: m.id, prize: isDoc(m) ? 'Ver mi carta' : 'Ver mi video', onWin: () => win(m), onCheer: bells, onPrize: () => openClip(m) });
   }
   function frame(m) {
     const f = el('span', 'frame');
@@ -128,13 +128,33 @@
       if (locked(m)) f.append(el('span', 'lock', '🔒'));
     }
     else if (m.poster?.startsWith(cfg.url)) f.style.backgroundImage = `url(${JSON.stringify(m.poster)})`;
-    f.append(el('span', 'play'));
+    if (!isDoc(m)) f.append(el('span', 'play'));
+    else if (opened.has(m.id)) { f.classList.add('sheet'); f.append(el('span', 'lock', '📜')); }
     return f;
   }
   function clipName(m) {
-    return opened.has(m.id) ? (m.body || 'Un video de Santa') : locked(m) ? '¡Un regalo nuevo! Juega para abrirlo' : '¡Un regalo nuevo! Tócalo';
+    return opened.has(m.id) ? (m.body || (isDoc(m) ? 'Una carta de Santa' : 'Un video de Santa')) : locked(m) ? '¡Un regalo nuevo! Juega para abrirlo' : '¡Un regalo nuevo! Tócalo';
   }
 
+  const isDoc = (m) => m.kind === 'doc';
+  // Una carta: sus páginas llegan como imágenes y se leen hacia abajo.
+  function openDoc(m) {
+    $('player').classList.add('doc');
+    $('player').setAttribute('aria-label', 'Carta de Santa');
+    $('player').hidden = false;
+    $('playerText').textContent = m.body;
+    $('sheets').replaceChildren(...m.urls.map((u, i) => {
+      const p = el('img');
+      p.alt = `Página ${i + 1} de ${m.urls.length}`;
+      p.onload = () => p.classList.add('ready');
+      p.onerror = () => { if (p.isConnected) $('playerText').textContent = 'La carta se quedó atorada en la nieve. Ciérrala y tócala otra vez.'; };
+      p.src = u;
+      return p;
+    }));
+    $('sheets').scrollTop = 0;
+    $('closePlayer').focus();
+    render();
+  }
   let playing = 0;
   async function openClip(m) {
     opened.add(m.id);
@@ -144,6 +164,7 @@
       render();
       return;
     }
+    if (isDoc(m)) return openDoc(m);
     const run = ++playing;
     const v = $('video');
     $('player').hidden = false;
@@ -179,6 +200,9 @@
     v.load();
     $('playerText').textContent = '';
     $('player').hidden = true;
+    $('player').classList.remove('doc');
+    $('player').setAttribute('aria-label', 'Video de Santa');
+    $('sheets').replaceChildren();
   }
   $('video').addEventListener('error', () => {
     if ($('video').getAttribute('src')) $('playerText').textContent = 'El video se quedó atorado en la nieve. Ciérralo y tócalo otra vez.';

@@ -139,27 +139,91 @@
       $('progress').value = 0;
     }
   }
+
+  /* ---------- PDF ---------- */
+  // Cada página se convierte aquí en imagen y solo se suben las imágenes: así se ve igual en
+  // cualquier teléfono y no viajan el nombre del archivo ni los datos que el PDF lleva por dentro.
+  const MAX_PAGES = 40;
+  const isPdf = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+  const picked = () => $('file').files[0] || $('pdf').files[0];
+  let pdfjs = null;
+  let pdfDoc = null;      // el PDF elegido, ya abierto
+  async function readPdf(file) {
+    if (!pdfjs) {
+      const lib = await import('./assets/pdfjs/pdf.min.mjs');
+      lib.GlobalWorkerOptions.workerSrc = new URL('assets/pdfjs/pdf.worker.min.mjs', location.href).href;
+      pdfjs = lib;
+    }
+    return pdfjs.getDocument({
+      data: await file.arrayBuffer(),
+      standardFontDataUrl: new URL('assets/pdfjs/fonts/', location.href).href,
+      isEvalSupported: false
+    }).promise;
+  }
+  async function pageImage(doc, n, width, quality) {
+    const page = await doc.getPage(n);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: Math.min(width / base.width, Math.sqrt(5e6 / (base.width * base.height))) });
+    const c = document.createElement('canvas');
+    c.width = Math.round(viewport.width);
+    c.height = Math.round(viewport.height);
+    await page.render({ canvasContext: c.getContext('2d'), viewport, background: '#fff' }).promise;
+    const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', quality));
+    c.width = c.height = 0;      // el iPhone tiene poca memoria para dibujar
+    page.cleanup();
+    if (!blob) throw new Error('página sin imagen');
+    return blob;
+  }
+  async function sendPdf(doc, row) {
+    const id = crypto.randomUUID();
+    const done = [];
+    const put = async (name, blob) => {
+      await upload(`${id}/${name}.jpg`, blob, 'image/jpeg');
+      done.push(`${id}/${name}.jpg`);
+      return sign(`${id}/${name}.jpg`);
+    };
+    $('progress').hidden = false;
+    try {
+      say('Preparando el PDF…');
+      row.poster = await put('portada', await pageImage(doc, 1, 640, .75));
+      row.urls = [];
+      for (let n = 1; n <= doc.numPages; n++) {
+        say(`Subiendo la página ${n} de ${doc.numPages}. No cierres esta página.`);
+        row.urls.push(await put(n, await pageImage(doc, n, 1600, .85)));
+        $('progress').value = Math.round(n / doc.numPages * 100);
+      }
+      await insert({ ...row, kind: 'doc', mime: 'image/jpeg', paths: done });
+    } catch (e) {
+      try { await removeFiles(done); } catch { /* quedan sin usar; no se ven en la app */ }
+      throw e;
+    } finally {
+      $('progress').hidden = true;
+      $('progress').value = 0;
+    }
+  }
   const insert = (row) =>
     api('/rest/v1/messages', { method: 'POST', body: { sender: 'santa', ...row }, headers: { Prefer: 'return=minimal' } });
 
   $('compose').onsubmit = async (e) => {
     e.preventDefault();
-    const file = $('file').files[0];
+    const file = picked();
     const link = $('link').value.trim();
     const row = { body: [file ? $('title').value.trim() : '', $('body').value.trim()].filter(Boolean).join('\n') };
-    if (!file && !link && !row.body) return say('Escribe un mensaje o agrega un video.');
-    if (file && link) return say('Elige una sola cosa: el video o el enlace.');
+    if (!file && !link && !row.body) return say('Escribe un mensaje o agrega un video o un PDF.');
+    if (file && link) return say('Elige una sola cosa: el archivo o el enlace.');
     if (link && !link.startsWith('https://')) return say('El enlace debe empezar con https://');
     if (file && !file.size) return say('Ese archivo está vacío. Elige otro.');
+    if (file && isPdf(file) && !pdfDoc) return say('El PDF todavía no está listo. Espera un momento o elige otro.');
     if (file || link) row.game = $('game').checked;
     if ($('when').value) {
       const at = new Date($('when').value);
       if (at < new Date()) return say('La hora de entrega ya pasó. Elige otra.');
       row.publish_at = at.toISOString();
     }
-    $('sendBtn').disabled = $('sendVideo').disabled = $('clearFile').disabled = true;
+    $('sendBtn').disabled = $('sendVideo').disabled = $('clearFile').disabled = $('file').disabled = $('pdf').disabled = true;
     try {
-      if (file) await sendVideo(file, row);
+      if (file && isPdf(file)) await sendPdf(pdfDoc, row);
+      else if (file) await sendVideo(file, row);
       else if (link) await insert({ ...row, kind: 'link', urls: [link] });
       else await insert(row);
       $('compose').reset();
@@ -173,23 +237,59 @@
       const code = /: (\d{3})/.exec(err.message)?.[1];
       say(`No se pudo enviar${code ? ` (error ${code})` : ''}. Revisa tu conexión y vuelve a tocar Enviar.`);
     } finally {
-      $('sendBtn').disabled = $('sendVideo').disabled = $('clearFile').disabled = false;
+      $('sendBtn').disabled = $('sendVideo').disabled = $('clearFile').disabled = $('file').disabled = $('pdf').disabled = false;
     }
   };
   let previewUrl = '';
   function fileLabel() {
-    const f = $('file').files[0];
+    const f = picked();
+    const pdf = !!f && isPdf(f);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
-    previewUrl = f ? URL.createObjectURL(f) : '';
-    if (f) $('preview').src = previewUrl; else $('preview').removeAttribute('src');
-    $('fileName').textContent = f ? `${f.name} (${Math.max(1, Math.round(f.size / 1048576))} MB)` : '';
+    previewUrl = f && !pdf ? URL.createObjectURL(f) : '';
+    if (previewUrl) $('preview').src = previewUrl; else $('preview').removeAttribute('src');
+    $('preview').hidden = pdf;
+    $('sheet').hidden = true;
+    $('titleLabel').textContent = pdf ? 'Título del PDF (opcional)' : 'Título del video (opcional)';
+    $('title').placeholder = pdf ? 'Una carta para ti' : 'Un saludo desde mi taller';
+    $('fileName').textContent = !f ? '' : pdf ? 'Abriendo el PDF…' : `${f.name} (${Math.max(1, Math.round(f.size / 1048576))} MB)`;
     $('picked').hidden = !f;
-    $('pick').hidden = !!f;
+    $('pick').hidden = $('pickPdf').hidden = !!f;
+    // El juego es para los videos; con un PDF se puede marcar si se quiere.
+    $('game').checked = !pdf;
+    pdfDoc?.destroy();
+    pdfDoc = null;
     if (f) { say(''); $('picked').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    if (pdf) openPdf(f);
+  }
+  async function openPdf(f) {
+    let doc;
+    try {
+      doc = await readPdf(f);
+      const first = doc.numPages > MAX_PAGES ? null : await pageImage(doc, 1, 640, .75);
+      if (picked() !== f) return doc.destroy();
+      if (!first) {
+        doc.destroy();
+        $('fileName').textContent = `Ese PDF tiene ${doc.numPages} páginas y el máximo es ${MAX_PAGES}. Elige uno más corto.`;
+        return;
+      }
+      pdfDoc = doc;
+      previewUrl = URL.createObjectURL(first);
+      $('sheet').src = previewUrl;
+      $('sheet').hidden = false;
+      $('fileName').textContent = `${f.name} (${doc.numPages} ${doc.numPages === 1 ? 'página' : 'páginas'})`;
+    } catch (e) {
+      console.error(e);
+      doc?.destroy();
+      if (picked() !== f) return;
+      $('fileName').textContent = e.name === 'PasswordException'
+        ? 'Ese PDF tiene contraseña. Quítasela o elige otro.'
+        : 'No se pudo abrir ese PDF. Prueba otra vez o elige otro.';
+    }
   }
   $('tryGame').onclick = () => window.SYL_GAME.open({ prize: 'Terminar la prueba' });
-  $('file').onchange = fileLabel;
-  $('clearFile').onclick = () => { $('file').value = ''; fileLabel(); };
+  $('file').onchange = () => { $('pdf').value = ''; fileLabel(); };
+  $('pdf').onchange = () => { $('file').value = ''; fileLabel(); };
+  $('clearFile').onclick = () => { $('file').value = $('pdf').value = ''; fileLabel(); };
 
   /* ---------- Conversación ---------- */
   // Primer toque pregunta, segundo toque confirma.
@@ -216,7 +316,7 @@
     await load();
   }
   const LOCALE = navigator.language?.startsWith('es') ? navigator.language : 'es';
-  confirmTwice($('wipe'), 'Borrar todo el chat y los videos', '¿Seguro? No se puede deshacer. Borrar todo', async () => {
+  confirmTwice($('wipe'), 'Borrar todo el chat, los videos y los PDF', '¿Seguro? No se puede deshacer. Borrar todo', async () => {
     if ($('sendBtn').disabled) return say('Espera a que termine el envío.');
     await api('/rest/v1/messages?id=gt.0', { method: 'DELETE' });
     await sweep(0);
@@ -226,7 +326,7 @@
   // Borra los archivos de videos que ya no están en el chat.
   async function sweep(minAge) {
     const list = (prefix) => api('/storage/v1/object/list/videos', { method: 'POST', body: { prefix, limit: 1000 } });
-    const [folders, rows] = await Promise.all([list(''), api('/rest/v1/messages?select=paths&kind=eq.video')]);
+    const [folders, rows] = await Promise.all([list(''), api('/rest/v1/messages?select=paths&kind=in.(video,doc)')]);
     const used = new Set(rows.flatMap((m) => m.paths.map((p) => p.split('/')[0])));
     for (const f of folders.filter((x) => !used.has(x.name))) {
       const files = await list(f.name);
@@ -258,7 +358,7 @@
       from = m.sender;
       if (drawn.size && !drawn.has(m.id)) b.classList.add('new');
       if (m.poster) { const i = el('img', 'poster'); i.src = m.poster; i.alt = ''; b.append(i); }
-      if (m.kind !== 'text') b.append(el('span', 'kind', (m.kind === 'video' ? 'Video' : 'Enlace de video')
+      if (m.kind !== 'text') b.append(el('span', 'kind', (m.kind === 'video' ? 'Video' : m.kind === 'doc' ? `PDF, ${m.urls.length} ${m.urls.length === 1 ? 'página' : 'páginas'}` : 'Enlace de video')
         + (!m.game ? '' : m.won_at ? `. Ganó el juego: ${stamp(m.won_at)}` : '. Aún no gana el juego')));
       if (m.body) b.append(el('span', 'text', m.body));
       const meta = el('span', 'meta');
