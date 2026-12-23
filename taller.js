@@ -254,8 +254,7 @@
     $('fileName').textContent = !f ? '' : pdf ? 'Abriendo el PDF…' : `${f.name} (${Math.max(1, Math.round(f.size / 1048576))} MB)`;
     $('picked').hidden = !f;
     $('pick').hidden = $('pickPdf').hidden = !!f;
-    // El juego es para los videos; con un PDF se puede marcar si se quiere.
-    $('game').checked = !pdf;
+    $('game').checked = true;
     pdfDoc?.destroy();
     pdfDoc = null;
     if (f) { say(''); $('picked').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
