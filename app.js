@@ -3,6 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const cfg = window.SYL_CONFIG || {};
   const STICKERS = ['🎅', '❤️', '🦌', '🎁', '🍪', '😂', '🌟', '🎄', '⛄', '😍', '🤗', '👋', '🙏', '🥳'];
+  const APP = 2;            // versión de la app: la base sabe así qué puede mostrarle
   const POLL_MS = 5000;
   const CHAT_POLL_MS = 2000;
   const LOCALE = navigator.language?.startsWith('es') ? navigator.language : 'es';
@@ -350,7 +351,7 @@
     if (busy || sending || !access) return;
     busy = true;
     try {
-      const d = await rpc('child_feed', { p_token: access, p_version: version });
+      const d = await rpc('child_feed', { p_token: access, p_version: version, p_app: APP });
       if (d.error) {
         lock();
         return;
@@ -530,11 +531,13 @@
     poll();
   }, 1000);
   // Si la app queda en segundo plano más de diez minutos, al volver pide la palabra otra vez.
+  // Se recarga la página para que siempre quede la versión más reciente.
+  const restart = () => { if (navigator.onLine) location.reload(); else lock(); };
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); return; }
-    if (access && hiddenAt && Date.now() - hiddenAt > 10 * 60000) lock(); else poll();
+    if (access && hiddenAt && Date.now() - hiddenAt > 10 * 60000) restart(); else poll();
   });
   // Al volver con el botón "atrás", el navegador puede mostrar la app como estaba.
-  addEventListener('pageshow', (e) => { if (e.persisted && access) lock(); });
+  addEventListener('pageshow', (e) => { if (e.persisted && access) restart(); });
 })();
